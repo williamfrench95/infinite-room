@@ -14,7 +14,7 @@ if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
 endif()
 
-option(INFINITE_ROOM_BUILD_TOOLS "Build the InfiniteRoomRender offline render / test tool" ON)
+option(INFINITE_ROOM_BUILD_TOOLS "Build the render tool and the host test" ON)
 
 # ─── JUCE ────────────────────────────────────────────────────────────────────
 add_subdirectory(ThirdParty/JUCE)
@@ -51,7 +51,7 @@ message(STATUS "ONNX Runtime lib dir : ${ORT_LIB_DIR}")
 message(STATUS "ONNX Runtime include : ${ORT_INCLUDE_DIR}")
 
 # Headers only, on every platform. The runtime is loaded at run time by absolute path from the
-# binary's own folder or its bundle's Contents/Resources (ONNXEngine::ensureRuntimeLoaded):
+# binary's own folder or its bundle's Contents/Resources (Source/model/OrtRuntime.cpp):
 # Windows 11 ships an older onnxruntime.dll in System32, and a plugin's implicit imports resolve
 # through the HOST's search order, which reaches System32 before the plugin folder. An
 # import-library link therefore binds hosted plugins to the wrong runtime and crashes on the
@@ -143,7 +143,6 @@ set(INFINITE_ROOM_DEFINITIONS
     JUCE_MODAL_LOOPS_PERMITTED=0
     NOMINMAX=1
     ORT_API_MANUAL_INIT=1
-    INFINITE_ROOM_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}"
     INFINITE_ROOM_VERSION="${PROJECT_VERSION}"
 )
 if(APPLE)
@@ -155,7 +154,7 @@ function(infinite_room_apply_compile_options target)
         # /Zi: release builds carry symbols so a host crash dump can be read (PDB next to the binary)
         target_compile_options(${target} PRIVATE /O2 /Zi /MP /W3 /EHsc /utf-8 /wd4244 /wd4267 /wd4305)
     else()
-        # -fno-finite-math-only: keep isfinite/isnan meaningful (the render tool's JSON uses them)
+        # -fno-finite-math-only: keep isfinite and isnan meaningful
         target_compile_options(${target} PRIVATE -O2 -ffast-math -fno-finite-math-only -funroll-loops)
         # -msse4.1 only for a single-architecture x86_64 build: a universal (arm64;x86_64) macOS
         # build compiles every file for arm64 too, where the flag is an error.
@@ -244,7 +243,7 @@ endif()
 
 if(APPLE)
     # macOS: runtime + model in each bundle's Contents/Resources (TARGET_FILE_DIR is
-    # Contents/MacOS), where ONNXEngine and InfiniteRoomProcessor::findModelFile() look.
+    # Contents/MacOS), where OrtRuntime and ModelFile look.
     foreach(t InfiniteRoom_VST3 InfiniteRoom_AU InfiniteRoom_Standalone)
         infinite_room_copy_runtime(${t} "$<TARGET_BUNDLE_CONTENT_DIR:${t}>/Resources")
     endforeach()
@@ -270,7 +269,7 @@ else()
     infinite_room_copy_runtime(InfiniteRoom_Standalone "$<TARGET_FILE_DIR:InfiniteRoom_Standalone>")
 
     # VST3: runtime next to the plugin binary (Contents/x86_64-win), model in Contents/Resources,
-    # which is where InfiniteRoomProcessor::findModelFile() looks.
+    # where ModelFile looks.
     foreach(lib ${ORT_RUNTIME_LIBS})
         add_custom_command(TARGET InfiniteRoom_VST3 POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E copy_if_different "${lib}" "$<TARGET_FILE_DIR:InfiniteRoom_VST3>/")
@@ -316,7 +315,11 @@ endif()
 if(INFINITE_ROOM_BUILD_TOOLS)
     juce_add_console_app(InfiniteRoomRender PRODUCT_NAME "InfiniteRoomRender")
     target_sources(InfiniteRoomRender PRIVATE
-        tools/render_harness/RenderMain.cpp
+        tools/render/Main.cpp
+        tools/render/Common.cpp
+        tools/render/Render.cpp
+        tools/render/Snapshot.cpp
+        tools/render/Sweep.cpp
         ${INFINITE_ROOM_SOURCES}
     )
     target_include_directories(InfiniteRoomRender PRIVATE Source Source/ui ThirdParty/r8brain)

@@ -97,7 +97,9 @@ private:
             // Close to real time, so that the worker can keep up as it would in a host.
             if (! synchronous) juce::Thread::sleep(pos % 5 == 0 ? 12 : 8);
         });
-        expectLessThan(relativeError(out, exactA, 0, kInputLength), 1.0e-5);
+        const double error = relativeError(out, exactA, 0, kInputLength);
+        logMessage("relative RMS error " + juce::String(error));
+        expectLessThan(error, 1.0e-5);
         expectEquals(convolver.getTailUnderruns(), 0);
     }
 

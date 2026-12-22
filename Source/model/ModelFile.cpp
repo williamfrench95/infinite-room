@@ -8,9 +8,7 @@ juce::File modelfile::find()
 
     // The plugin's own binary when hosted, the executable for the standalone app and the tools.
     const auto binaryDir = juce::File::getSpecialLocation(juce::File::currentExecutableFile).getParentDirectory();
-    for (const auto& dir : { binaryDir,
-                             binaryDir.getSiblingFile("Resources"),
-                             juce::File(INFINITE_ROOM_SOURCE_DIR).getChildFile("Resources") })
+    for (const auto& dir : { binaryDir, binaryDir.getSiblingFile("Resources") })
         if (const auto file = dir.getChildFile(kFileName); file.existsAsFile())
             return file;
     return {};
