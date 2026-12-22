@@ -1,6 +1,6 @@
 #include "MorphPadView.h"
 #include "Theme.h"
-#include "Presets.h"
+#include "../Presets.h"
 
 #include <cmath>
 
@@ -302,7 +302,7 @@ void MorphPadView::nudge(float dx, float dy)
 
 void MorphPadView::push()
 {
-    processor.updateMorphPad(cornerPreset(cornerTL), cornerPreset(cornerTR),
+    processor.getPresets().blend(cornerPreset(cornerTL), cornerPreset(cornerTR),
                              cornerPreset(cornerBL), cornerPreset(cornerBR),
                              pos.x, pos.y);   // y = 0 at the top
 }

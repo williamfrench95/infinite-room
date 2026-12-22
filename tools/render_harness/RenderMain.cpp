@@ -280,7 +280,7 @@ juce::MemoryBlock buildState (int presetIndex,
                               const std::vector<std::pair<juce::String, float>>& overrides)
 {
     InfiniteRoomProcessor p;
-    p.applyPreset (presetIndex);
+    p.getPresets().apply (presetIndex);
     for (const auto& ov : overrides)
     {
         if (auto* param = p.getParameters().getParameter (ov.first))
@@ -294,7 +294,7 @@ juce::MemoryBlock buildState (int presetIndex,
 bool stateRoundTrips (int presetIndex)
 {
     InfiniteRoomProcessor a, b;
-    a.applyPreset (presetIndex);
+    a.getPresets().apply (presetIndex);
     juce::MemoryBlock mb;
     a.getStateInformation (mb);
     b.setStateInformation (mb.getData(), (int) mb.getSize());
@@ -754,7 +754,7 @@ int runUiSnapshot (const juce::StringArray& args)
 
     const juce::String modelArg = optValue (args, "--model");
     if (modelArg.isNotEmpty())
-        processor->setModelFile (juce::File (modelArg));
+        processor->getRooms().setModelFile (juce::File (modelArg));
 
     const juce::String presetArg = optValue (args, "--preset");
     if (presetArg.isNotEmpty())
@@ -765,7 +765,7 @@ int runUiSnapshot (const juce::StringArray& args)
             std::cout << "error: unknown preset '" << presetArg << "'\n";
             return 2;
         }
-        processor->applyPreset (preset);
+        processor->getPresets().apply (preset);
         std::cout << "Applied preset " << preset << " (" << kFactoryPresets[preset].name << ")\n" << std::flush;
     }
 
@@ -781,7 +781,7 @@ int runUiSnapshot (const juce::StringArray& args)
         const double timeoutSec = 30.0;
         const auto startMs = juce::Time::getMillisecondCounterHiRes();
         double waited = 0.0;
-        while (! processor->isNeuralIRActive())
+        while (! processor->isNeuralRoomPlaying())
         {
             buf.clear();
             midi.clear();
@@ -790,7 +790,7 @@ int runUiSnapshot (const juce::StringArray& args)
             waited = (juce::Time::getMillisecondCounterHiRes() - startMs) / 1000.0;
             if (waited >= timeoutSec) break;
         }
-        std::cout << " " << (processor->isNeuralIRActive() ? "active" : "TIMEOUT")
+        std::cout << " " << (processor->isNeuralRoomPlaying() ? "active" : "TIMEOUT")
                   << " after " << fmt (waited, 2) << "s\n" << std::flush;
     }
 
@@ -887,9 +887,9 @@ int runMorphTest (const juce::StringArray& args)
 
     InfiniteRoomProcessor processor;
     if (modelArg.isNotEmpty())
-        processor.setModelFile (juce::File (modelArg));
+        processor.getRooms().setModelFile (juce::File (modelArg));
 
-    processor.applyPreset (6);
+    processor.getPresets().apply (6);
     auto setParam = [&] (const juce::String& id, float v)
     {
         if (auto* p = processor.getParameters().getParameter (id))
@@ -916,11 +916,11 @@ int runMorphTest (const juce::StringArray& args)
         blk.clear();
         midi.clear();
         processor.processBlock (blk, midi);
-        if (processor.isNeuralIRActive()) { haveNeural = true; break; }
+        if (processor.isNeuralRoomPlaying()) { haveNeural = true; break; }
 
-        const bool modelFailed = ! processor.isModelLoading()
-                              && ! processor.isOrtReady()
-                              &&   processor.getModelStatus().isNotEmpty();
+        const bool modelFailed = ! processor.getRooms().isModelLoading()
+                              && ! processor.getRooms().isModelLoaded()
+                              &&   processor.getRooms().getStatus().isNotEmpty();
         if (modelFailed) break;
 
         if ((juce::Time::getMillisecondCounterHiRes() - waitStartMs) / 1000.0 > maxWaitSeconds)
@@ -932,7 +932,7 @@ int runMorphTest (const juce::StringArray& args)
               << " after " << fmt (waited, 2) << "s\n" << std::flush;
     if (! haveNeural)
     {
-        std::cout << "error: neural IR unavailable (status: " << processor.getModelStatus() << ")\n";
+        std::cout << "error: neural IR unavailable (status: " << processor.getRooms().getStatus() << ")\n";
         processor.releaseResources();
         return 1;
     }
@@ -947,7 +947,7 @@ int runMorphTest (const juce::StringArray& args)
         juce::Thread::sleep (10);
     }
 
-    const int startGen = processor.getIRGeneration();
+    const int startGen = processor.getRooms().getGeneration();
 
     //── Run: pink noise block by block while dragging the pad ──────────────────
     const int totalSamples = juce::jmax (block, (int) std::round (seconds * sr));
@@ -967,7 +967,7 @@ int runMorphTest (const juce::StringArray& args)
         {
             const double phase = nextPadSample / (double) totalSamples;   // 0..1
             const float  x = (float) (phase < 0.5 ? phase * 2.0 : 2.0 * (1.0 - phase));
-            processor.updateMorphPad (kTL, kTR, kBL, kBR, x, 0.5f);
+            processor.getPresets().blend (kTL, kTR, kBL, kBR, x, 0.5f);
             ++padUpdates;
             nextPadSample += padPeriodSamples;
         }
@@ -986,7 +986,7 @@ int runMorphTest (const juce::StringArray& args)
         juce::Thread::sleep (10);   // pace wall time to stream time
     }
 
-    const int endGen = processor.getIRGeneration();
+    const int endGen = processor.getRooms().getGeneration();
     const int generations = endGen - startGen;
 
     processor.releaseResources();

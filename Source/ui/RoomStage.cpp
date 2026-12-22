@@ -1,6 +1,6 @@
 #include "RoomStage.h"
 #include "Theme.h"
-#include "RoomMapper.h"
+#include "../model/RoomMapper.h"
 
 #include <algorithm>
 #include <cmath>

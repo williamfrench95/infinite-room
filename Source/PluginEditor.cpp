@@ -20,7 +20,7 @@ InfiniteRoomEditor::InfiniteRoomEditor(InfiniteRoomProcessor& p)
 
     for (int i = 0; i < kNumPresets; ++i)
         presetCombo.addItem(kFactoryPresets[i].name, i + 1);
-    currentPreset = processor.getPresetParameter();
+    currentPreset = processor.getPresets().getCurrent();
     presetCombo.setSelectedId(currentPreset + 1, juce::dontSendNotification);
 
     presetCombo.onChange = [this]
@@ -32,8 +32,8 @@ InfiniteRoomEditor::InfiniteRoomEditor(InfiniteRoomProcessor& p)
             applyOrMorph(currentPreset);
         }
     };
-    prevButton.onClick = [this] { gotoPreset(processor.getPresetParameter() - 1); };
-    nextButton.onClick = [this] { gotoPreset(processor.getPresetParameter() + 1); };
+    prevButton.onClick = [this] { gotoPreset(processor.getPresets().getCurrent() - 1); };
+    nextButton.onClick = [this] { gotoPreset(processor.getPresets().getCurrent() + 1); };
 
     morphButton.setClickingTogglesState(true);
 
@@ -119,9 +119,9 @@ InfiniteRoomEditor::~InfiniteRoomEditor()
 void InfiniteRoomEditor::applyOrMorph(int index)
 {
     if (morphButton.getToggleState())
-        processor.morphToPreset(index);
+        processor.getPresets().morphTo(index);
     else
-        processor.applyPreset(index);
+        processor.getPresets().apply(index);
 }
 
 void InfiniteRoomEditor::gotoPreset(int index)
@@ -135,21 +135,21 @@ void InfiniteRoomEditor::gotoPreset(int index)
 InfiniteRoomEditor::EngineState InfiniteRoomEditor::engineState() const
 {
     EngineState s;
-    if (! processor.isUsingFallback())
+    if (processor.isNeuralRoomPlaying())
     {
         s.dot  = theme::ok;
-        s.text = juce::String::fromUTF8("Neural \xC2\xB7 ") + processor.getExecutionProviderName()
-               + juce::String::fromUTF8(" \xC2\xB7 ") + juce::String(juce::roundToInt(processor.getLastInferenceMs())) + " ms";
+        s.text = juce::String::fromUTF8("Neural \xC2\xB7 ") + processor.getRooms().getProviderName()
+               + juce::String::fromUTF8(" \xC2\xB7 ") + juce::String(juce::roundToInt(processor.getRooms().getLastRunMs())) + " ms";
     }
-    else if (processor.isModelLoading())
+    else if (processor.getRooms().isModelLoading())
     {
         s.dot  = theme::error;
         s.text = juce::String::fromUTF8("Loading model\xE2\x80\xA6");
     }
-    else if (! processor.isOrtReady())
+    else if (! processor.getRooms().isModelLoaded())
     {
         s.dot  = theme::error;
-        const auto st = processor.getModelStatus();
+        const auto st = processor.getRooms().getStatus();
         s.text = st.isNotEmpty() ? st : juce::String("Fallback reverb");
     }
     else
@@ -314,18 +314,17 @@ void InfiniteRoomEditor::timerCallback()
 {
     const bool motion = motionEnabled();
 
-    morphPad.setBusy(processor.isInferenceRunning());
+    morphPad.setBusy(processor.getRooms().isGenerating());
     roomStage.setReducedMotion(! motion);
 
-    if (processor.hasNewIR())
+    if (const int generation = processor.getRooms().getGeneration(); generation != shownGeneration)
     {
-        if (processor.copyDecayCurveForDisplay(decayPoints, 400))
-            decayView.setCurve(decayPoints);
-        decayView.refreshMeta();
+        shownGeneration = generation;
+        decayView.setRoom(processor.getRooms().getInfo());
     }
 
     // Keep the selector in sync if the preset changed elsewhere (XY pad, host automation).
-    const int appliedPreset = processor.getPresetParameter();
+    const int appliedPreset = processor.getPresets().getCurrent();
     if (appliedPreset != currentPreset)
     {
         currentPreset = appliedPreset;

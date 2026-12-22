@@ -26,6 +26,7 @@ private:
     juce::Rectangle<int> positionBarBounds() const;
 
     InfiniteRoomProcessor& processor;
+    FilePlayer& player;
 
     juce::TextButton loadButton  { "Load" };
     juce::TextButton playButton  { "Play" };

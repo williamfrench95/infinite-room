@@ -1,7 +1,7 @@
 #include "FilePlayerBar.h"
 
 FilePlayerBar::FilePlayerBar(InfiniteRoomProcessor& p)
-    : processor(p)
+    : processor(p), player(p.getFilePlayer())
 {
     addAndMakeVisible(loadButton);
     addAndMakeVisible(playButton);
@@ -9,19 +9,19 @@ FilePlayerBar::FilePlayerBar(InfiniteRoomProcessor& p)
     addAndMakeVisible(exportButton);
 
     loopButton.setClickingTogglesState(true);
-    loopButton.setToggleState(processor.isFileLooping(), juce::dontSendNotification);
+    loopButton.setToggleState(player.isLooping(), juce::dontSendNotification);
 
     loadButton.onClick   = [this] { onLoad(); };
     exportButton.onClick = [this] { onExport(); };
     playButton.onClick   = [this]
     {
-        if (processor.isFilePlaying()) processor.fileStop();
-        else                           processor.filePlay();
+        if (player.isPlaying()) player.stop();
+        else                           player.play();
         refresh();
     };
     loopButton.onClick   = [this]
     {
-        processor.setFileLoop(loopButton.getToggleState());
+        player.setLooping(loopButton.getToggleState());
     };
 
     nameLabel.setFont(theme::textFont(11.0f));
@@ -35,18 +35,18 @@ FilePlayerBar::FilePlayerBar(InfiniteRoomProcessor& p)
 
 void FilePlayerBar::refresh()
 {
-    playButton.setButtonText(processor.isFilePlaying() ? "Stop" : "Play");
+    playButton.setButtonText(player.isPlaying() ? "Stop" : "Play");
 
-    if (processor.isExporting())
+    if (processor.getExporter().isRunning())
     {
-        const int pct = juce::roundToInt(processor.getExportProgress() * 100.0f);
+        const int pct = juce::roundToInt(processor.getExporter().getProgress() * 100.0f);
         exportButton.setButtonText("Cancel");
         nameLabel.setText("Exporting " + juce::String(pct) + " %", juce::dontSendNotification);
     }
     else
     {
         exportButton.setButtonText("Export");
-        nameLabel.setText(processor.hasFileLoaded() ? processor.getLoadedFileName()
+        nameLabel.setText(player.isLoaded() ? player.getFile().getFileName()
                                                     : juce::String("No file loaded"),
                           juce::dontSendNotification);
     }
@@ -68,9 +68,9 @@ void FilePlayerBar::paint(juce::Graphics& g)
     g.setColour(theme::ash.withAlpha(0.40f));
     g.fillRect(bar);
 
-    if (processor.hasFileLoaded())
+    if (player.isLoaded())
     {
-        const float pos = juce::jlimit(0.0f, 1.0f, (float) processor.getPlaybackPosition());
+        const float pos = juce::jlimit(0.0f, 1.0f, (float) player.getPosition());
         g.setColour(theme::amber);
         g.fillRect(bar.getX(), bar.getY(),
                    juce::roundToInt(bar.getWidth() * pos), bar.getHeight());
@@ -94,11 +94,11 @@ void FilePlayerBar::resized()
 void FilePlayerBar::mouseDown(const juce::MouseEvent& e)
 {
     const auto bar = positionBarBounds();
-    if (bar.expanded(0, 8).contains(e.getPosition()) && processor.hasFileLoaded())
+    if (bar.expanded(0, 8).contains(e.getPosition()) && player.isLoaded())
     {
         const float norm = juce::jlimit(0.0f, 1.0f,
             (float) (e.x - bar.getX()) / (float) juce::jmax(1, bar.getWidth()));
-        processor.setPlaybackPosition(norm);
+        player.setPosition(norm);
         repaint(bar);
     }
 }
@@ -117,7 +117,7 @@ void FilePlayerBar::onLoad()
             const auto result = fc.getResult();
             if (result.existsAsFile())
             {
-                processor.loadAudioFile(result);
+                player.load(result);
                 refresh();
             }
         });
@@ -125,12 +125,11 @@ void FilePlayerBar::onLoad()
 
 void FilePlayerBar::onExport()
 {
-    if (processor.isExporting()) { processor.cancelExport(); return; }
-    if (! processor.hasFileLoaded()) return;
+    if (processor.getExporter().isRunning()) { processor.cancelExport(); return; }
+    if (! player.isLoaded()) return;
 
     const auto suggested = juce::File::getSpecialLocation(juce::File::userDesktopDirectory)
-        .getChildFile(processor.getLoadedFileName()
-            .upToLastOccurrenceOf(".", false, false) + "_reverb.wav");
+        .getChildFile(player.getFile().getFileNameWithoutExtension() + "_reverb.wav");
 
     fileChooser = std::make_unique<juce::FileChooser>(
         "Export processed audio", suggested, "*.wav");

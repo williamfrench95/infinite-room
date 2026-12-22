@@ -25,7 +25,6 @@ DecayView::DecayView(InfiniteRoomProcessor& p)
 {
     if (auto* rp = processor.getParameters().getRawParameterValue("uimotion"))
         uiMotionParam = rp;
-    refreshMeta();
     lastTickMs = nowMs();
     startTimer(33);   // 30 Hz energy cursor
 }
@@ -35,20 +34,16 @@ bool DecayView::motionOn() const
     return uiMotionParam == nullptr || uiMotionParam->load() >= 0.5f;
 }
 
-void DecayView::setCurve(std::vector<float> dbPoints)
+void DecayView::setRoom(const RoomGenerator::Info& info)
 {
-    curve = std::move(dbPoints);
+    curve       = info.decayCurveDb;
+    measuredT60 = info.t60;
+    targetT60   = info.room.t60;
+    tailStart   = info.tailStartSeconds;
     for (auto& v : curve)
         v = juce::jlimit(-60.0f, 0.0f, v);
     rebuildPaths();
     repaint();
-}
-
-void DecayView::refreshMeta()
-{
-    measuredT60 = processor.getMeasuredT60();
-    targetT60   = processor.getCurrentRoom().t60;
-    tailStart   = processor.getTailStartSeconds();
 }
 
 //==============================================================================
@@ -111,7 +106,7 @@ void DecayView::paint(juce::Graphics& g)
         return;
     }
 
-    const float length = InfiniteRoomProcessor::kIRLengthSeconds;
+    const float length = RoomGenerator::kIRSeconds;
 
     // y grid: faint lines at -20 and -40 dB with labels.
     g.setFont(theme::dataFont(9.0f));

@@ -1,7 +1,7 @@
 #pragma once
 
 #include <JuceHeader.h>
-#include "RoomConvolver.h"
+#include "dsp/RoomConvolver.h"
 #include <iostream>
 #include <cstring>
 #include <random>

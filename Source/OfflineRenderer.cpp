@@ -25,7 +25,7 @@ OfflineRenderer::Result OfflineRenderer::render(const juce::AudioBuffer<float>& 
     InfiniteRoomProcessor processor;
 
     if (options.modelFile != juce::File())
-        processor.setModelFile(options.modelFile);
+        processor.getRooms().setModelFile(options.modelFile);
 
     if (options.processorState.getSize() > 0)
         processor.setStateInformation(options.processorState.getData(),
@@ -50,17 +50,17 @@ OfflineRenderer::Result OfflineRenderer::render(const juce::AudioBuffer<float>& 
         block.clear();
         processor.processBlock(block, midi);
 
-        if (processor.isNeuralIRActive())
+        if (processor.isNeuralRoomPlaying())
             break;
 
-        const bool modelFailed = ! processor.isModelLoading()
-                              && ! processor.isOrtReady()
-                              &&   processor.getModelStatus().isNotEmpty();
+        const bool modelFailed = ! processor.getRooms().isModelLoading()
+                              && ! processor.getRooms().isModelLoaded()
+                              &&   processor.getRooms().getStatus().isNotEmpty();
         if (modelFailed)
         {
             if (options.requireNeuralIR)
             {
-                result.error = "neural IR unavailable: " + processor.getModelStatus();
+                result.error = "neural IR unavailable: " + processor.getRooms().getStatus();
                 processor.releaseResources();
                 return result;
             }
@@ -72,7 +72,7 @@ OfflineRenderer::Result OfflineRenderer::render(const juce::AudioBuffer<float>& 
         {
             result.error = "timed out after " + juce::String(options.maxWaitSeconds, 1)
                          + " s waiting for the neural IR (status: "
-                         + processor.getModelStatus() + ")";
+                         + processor.getRooms().getStatus() + ")";
             processor.releaseResources();
             return result;
         }
@@ -129,12 +129,12 @@ OfflineRenderer::Result OfflineRenderer::render(const juce::AudioBuffer<float>& 
     //── Fill the result ───────────────────────────────────────────────────────
     result.ok               = true;
     result.sampleRate       = sampleRate;
-    result.irGeneration     = processor.getIRGeneration();
-    result.measuredT60      = processor.getMeasuredT60();
+    result.irGeneration     = processor.getRooms().getGeneration();
+    result.measuredT60      = processor.getRooms().getInfo().t60;
     result.targetT60        = processor.getCurrentRoom().t60;
     result.reportedLatency  = processor.getLatencySamples();
-    result.executionProvider = processor.getExecutionProviderName();
-    result.modelFile        = processor.getModelFile().getFullPathName();
+    result.executionProvider = processor.getRooms().getProviderName();
+    result.modelFile        = processor.getRooms().getModelFile().getFullPathName();
 
     if (progress != nullptr) progress->store(1.0f);
 

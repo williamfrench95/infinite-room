@@ -77,7 +77,7 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> motionAttach;
 
     // Timer state
-    std::vector<float> decayPoints;
+    int shownGeneration { 0 };   // of the room in the decay view
     int cpuPercent  { 0 };
     EngineState  pillState;
     juce::String pillText;

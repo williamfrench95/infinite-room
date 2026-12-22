@@ -11,9 +11,7 @@ public:
     explicit DecayView(InfiniteRoomProcessor& p);
 
     /** New envelope (dB, 0 at the top, ~400 points over InfiniteRoomProcessor::kIRLengthSeconds). Called by the editor. */
-    void setCurve(std::vector<float> dbPoints);
-    /** Re-read T60 / tail start / room from the processor (cheap; called by the editor after setCurve). */
-    void refreshMeta();
+    void setRoom(const RoomGenerator::Info&);
 
     void paint(juce::Graphics&) override;
     void resized() override;
@@ -30,7 +28,7 @@ private:
     std::atomic<float>* uiMotionParam { nullptr };
 
     std::vector<float> curve;
-    juce::Path linePath, fillPath;   // built once per setCurve / resize
+    juce::Path linePath, fillPath;   // built once per room or resize
     float measuredT60 {0.f}, targetT60 {0.f}, tailStart {0.f};
 
     // Live energy cursor.

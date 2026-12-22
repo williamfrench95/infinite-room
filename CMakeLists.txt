@@ -107,11 +107,20 @@ set_target_properties(InfiniteRoomFonts PROPERTIES POSITION_INDEPENDENT_CODE ON)
 set(INFINITE_ROOM_SOURCES
     Source/PluginProcessor.cpp
     Source/PluginEditor.cpp
-    Source/ONNXEngine.cpp
-    Source/RoomConvolver.cpp
-    Source/IRResampler.cpp
-    Source/HarmonicGate.cpp
+    Source/Parameters.cpp
+    Source/PresetControl.cpp
+    Source/FilePlayer.cpp
+    Source/Exporter.cpp
     Source/OfflineRenderer.cpp
+    Source/dsp/RoomConvolver.cpp
+    Source/model/IRAnalysis.cpp
+    Source/model/IRConditioner.cpp
+    Source/model/IRResampler.cpp
+    Source/model/InferenceEngine.cpp
+    Source/model/ModelFile.cpp
+    Source/model/OrtRuntime.cpp
+    Source/model/RoomGenerator.cpp
+    Source/model/SyntheticTail.cpp
     Source/ui/InfiniteRoomLookAndFeel.cpp
     Source/ui/Knob.cpp
     Source/ui/FilePlayerBar.cpp
@@ -137,7 +146,7 @@ endif()
 function(infinite_room_apply_compile_options target)
     if(MSVC)
         # /Zi: release builds carry symbols so a host crash dump can be read (PDB next to the binary)
-        target_compile_options(${target} PRIVATE /O2 /Zi /W3 /EHsc /utf-8 /wd4244 /wd4267 /wd4305)
+        target_compile_options(${target} PRIVATE /O2 /Zi /MP /W3 /EHsc /utf-8 /wd4244 /wd4267 /wd4305)
     else()
         # -fno-finite-math-only: keep isfinite/isnan meaningful (the render tool's JSON uses them)
         target_compile_options(${target} PRIVATE -O2 -ffast-math -fno-finite-math-only -funroll-loops)
