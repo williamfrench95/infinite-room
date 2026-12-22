@@ -201,14 +201,17 @@ inline Room mapKnobsToRoom(const Knobs& k) noexcept
     if (d < kMinSrcMicDistance)
     {
         if (d < 1.0e-3f) { dx = 1.0f; dy = 0.0f; d = 1.0f; }
-        const float push = kMinSrcMicDistance / d;
-        float nx = r.srcX + dx * push;
-        float ny = r.srcY + dy * push;
-        const bool outside = nx < kWallMargin || nx > r.width  - kWallMargin
-                          || ny < kWallMargin || ny > r.length - kWallMargin;
-        if (outside) { nx = r.srcX - dx * push; ny = r.srcY - dy * push; }
-        r.micX = std::clamp(nx, kWallMargin, r.width  - kWallMargin);
-        r.micY = std::clamp(ny, kWallMargin, r.length - kWallMargin);
+        const auto placeMic = [&r](float x, float y)
+        {
+            const float length = kMinSrcMicDistance / std::sqrt(x * x + y * y);
+            r.micX = r.srcX + x * length;
+            r.micY = r.srcY + y * length;
+            return r.micX >= kWallMargin && r.micX <= r.width  - kWallMargin
+                && r.micY >= kWallMargin && r.micY <= r.length - kWallMargin;
+        };
+        // Along the line between them, on the other side, or for a source in a corner towards the middle.
+        if (! placeMic(dx, dy) && ! placeMic(-dx, -dy))
+            placeMic(0.5f * r.width - r.srcX, 0.5f * r.length - r.srcY);
     }
     return r;
 }

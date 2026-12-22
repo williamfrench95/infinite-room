@@ -53,18 +53,19 @@ void InfiniteRoomProcessor::prepareToPlay(double sampleRate, int samplesPerBlock
     setLatencySamples(0);
 
     filePlayer.prepare(sampleRate, samplesPerBlock);
+    const int blockSize = std::min(samplesPerBlock, kMaxBlock);
     meters.prepare(sampleRate);
     load.reset();
     softener.prepare(sampleRate);
-    shimmer.prepare(sampleRate, samplesPerBlock, controls.shimmer.load());
-    fallback.prepare(sampleRate, samplesPerBlock);
+    shimmer.prepare(sampleRate, blockSize, controls.shimmer.load());
+    fallback.prepare(sampleRate, blockSize);
     dcBlocker.prepare(sampleRate);
-    toneFilters.prepare(sampleRate, samplesPerBlock, controls.lowCut.load(), controls.highCut.load());
-    modulator.prepare(sampleRate, samplesPerBlock);
-    preDelay.prepare(sampleRate, samplesPerBlock, controls.preDelay.load());
-    outputStage.prepare(sampleRate, samplesPerBlock, outputSettings());
-    dryBuffer.setSize(2, samplesPerBlock);
-    wetBuffer.setSize(2, samplesPerBlock);
+    toneFilters.prepare(sampleRate, blockSize, controls.lowCut.load(), controls.highCut.load());
+    modulator.prepare(sampleRate, blockSize);
+    preDelay.prepare(sampleRate, blockSize, controls.preDelay.load());
+    outputStage.prepare(sampleRate, blockSize, outputSettings());
+    dryBuffer.setSize(2, blockSize);
+    wetBuffer.setSize(2, blockSize);
 
     rooms.prepare(sampleRate);
 }
@@ -83,7 +84,7 @@ void InfiniteRoomProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
     requestRoomIfControlsMoved();
     convolver.setSynchronous(isNonRealtime());
 
-    // In pieces no longer than the prepared size, for hosts that send more than they announced.
+    // In pieces: the shimmer feedback limits the length, and a host may send more than it announced.
     for (int start = 0; start < numSamples;)
     {
         const int length = std::min(numSamples - start, dryBuffer.getNumSamples());

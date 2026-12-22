@@ -130,6 +130,19 @@ namespace
         return 1.0f;
     }
 
+    /** The response stops at 2.5 s whatever its decay time. A 4 s decay is only 37 dB down by then, so
+        the last 200 ms fade out. */
+    void fadeOutEnd(juce::AudioBuffer<float>& ir, double sampleRate)
+    {
+        const int length = std::min(ir.getNumSamples(), static_cast<int>(0.2 * sampleRate));
+        const int start  = ir.getNumSamples() - length;
+        for (int i = 0; i < length; ++i)
+        {
+            const float g = 0.5f + 0.5f * std::cos(juce::MathConstants<float>::pi * (float) (i + 1) / (float) length);
+            for (int ch = 0; ch < ir.getNumChannels(); ++ch) ir.getWritePointer(ch)[start + i] *= g;
+        }
+    }
+
     void normaliseEnergy(juce::AudioBuffer<float>& ir)
     {
         const double energy = ir::meanChannelEnergy(ir);
@@ -145,6 +158,7 @@ ir::ConditionedInfo ir::condition(juce::AudioBuffer<float>& ir, double sampleRat
 
     ConditionedInfo info;
     info.tailStartSeconds = synthesiseTail(ir, sampleRate, s.t60, s.damping, s.roomVolume);
+    fadeOutEnd(ir, sampleRate);
     normaliseEnergy(ir);
     info.onsetSample = detectOnset(ir);
     info.t60         = estimateT60(ir, sampleRate);

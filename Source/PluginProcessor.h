@@ -82,7 +82,9 @@ private:
         juce::FileLogger logger;
     };
 
-    void process(juce::AudioBuffer<float>& block);
+    static constexpr int kMaxBlock = Shimmer::kMinFeedbackDelay;
+
+    void process(juce::AudioBuffer<float>& block);   // at most kMaxBlock samples
     void renderReverb(juce::AudioBuffer<float>& wet);
     void requestRoomIfControlsMoved();
     OutputStage::Settings outputSettings() const;

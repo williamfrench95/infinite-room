@@ -112,7 +112,10 @@ set(INFINITE_ROOM_SOURCES
     Source/FilePlayer.cpp
     Source/Exporter.cpp
     Source/OfflineRenderer.cpp
+    Source/dsp/ConvolverRoom.cpp
+    Source/dsp/PartitionedSection.cpp
     Source/dsp/RoomConvolver.cpp
+    Source/dsp/TailConvolver.cpp
     Source/model/IRAnalysis.cpp
     Source/model/IRConditioner.cpp
     Source/model/IRResampler.cpp
@@ -274,6 +277,35 @@ else()
             COMMAND ${CMAKE_COMMAND} -E copy_if_different "${INFINITE_ROOM_MODEL_FILE}"
                     "$<TARGET_FILE_DIR:InfiniteRoom_VST3>/../Resources/reverb_model_v7.onnx")
     endif()
+endif()
+
+# ─── Tests ───────────────────────────────────────────────────────────────────
+# The signal processing and the room maths. Needs neither the model nor ONNX Runtime.
+option(INFINITE_ROOM_BUILD_TESTS "Build the unit tests" ON)
+if(INFINITE_ROOM_BUILD_TESTS)
+    enable_testing()
+    juce_add_console_app(InfiniteRoomTests PRODUCT_NAME "InfiniteRoomTests")
+    target_sources(InfiniteRoomTests PRIVATE
+        tests/Main.cpp
+        tests/ConvolverTests.cpp
+        tests/EffectTests.cpp
+        tests/RoomTests.cpp
+        Source/dsp/ConvolverRoom.cpp
+        Source/dsp/PartitionedSection.cpp
+        Source/dsp/RoomConvolver.cpp
+        Source/dsp/TailConvolver.cpp
+        Source/model/IRAnalysis.cpp
+        Source/model/IRConditioner.cpp
+        Source/model/IRResampler.cpp
+        Source/model/SyntheticTail.cpp)
+    target_include_directories(InfiniteRoomTests PRIVATE Source ThirdParty/r8brain)
+    target_compile_definitions(InfiniteRoomTests PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 NOMINMAX=1)
+    infinite_room_apply_compile_options(InfiniteRoomTests)
+    juce_generate_juce_header(InfiniteRoomTests)
+    target_link_libraries(InfiniteRoomTests PRIVATE juce::juce_dsp)
+    foreach(category Convolver Effects Rooms)
+        add_test(NAME ${category} COMMAND InfiniteRoomTests ${category})
+    endforeach()
 endif()
 
 # ─── Offline render / test tool ──────────────────────────────────────────────

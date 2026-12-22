@@ -12,7 +12,8 @@
  *  3. Decay. The network's late tail is a floor that falls too slowly. Where the envelope sits
  *     above the requested decay it is pulled down to it.
  *  4. The diffuse tail is replaced by shaped noise (see SyntheticTail.h).
- *  5. Unit energy per channel, so every room has the same loudness for noise-like input.
+ *  5. A short fade at the end, where the response stops at 2.5 s.
+ *  6. Unit energy per channel, so every room has the same loudness for noise-like input.
  *
  * The direct sound stays where the network put it: that delay is the distance from source to mic.
  */

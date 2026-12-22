@@ -139,18 +139,13 @@ def _positions(width, length, height, src_x_knob, src_y_knob, mic_x_knob, mic_y_
     dist = math.hypot(dx, dy)
     if dist < 0.5:
         if dist < 1e-3:
-            ux, uy = 1.0, 0.0  # coincident -> push along +x
-        else:
-            ux, uy = dx / dist, dy / dist
-        lo_x, hi_x = 0.5, width - 0.5
-        lo_y, hi_y = 0.5, length - 0.5
-        nx = src_x + 0.5 * ux
-        ny = src_y + 0.5 * uy
-        if nx < lo_x or nx > hi_x or ny < lo_y or ny > hi_y:
-            nx = src_x - 0.5 * ux
-            ny = src_y - 0.5 * uy
-        mic_x = _clamp(nx, lo_x, hi_x)
-        mic_y = _clamp(ny, lo_y, hi_y)
+            dx, dy = 1.0, 0.0
+        # along the line between them, on the other side, or from a corner towards the middle
+        for ux, uy in ((dx, dy), (-dx, -dy), (0.5 * width - src_x, 0.5 * length - src_y)):
+            push = 0.5 / math.hypot(ux, uy)
+            mic_x, mic_y = src_x + ux * push, src_y + uy * push
+            if 0.5 <= mic_x <= width - 0.5 and 0.5 <= mic_y <= length - 0.5:
+                break
     return src_x, src_y, src_z, mic_x, mic_y, mic_z
 
 

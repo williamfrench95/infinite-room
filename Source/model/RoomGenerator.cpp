@@ -126,7 +126,7 @@ void RoomGenerator::finish(juce::AudioBuffer<float> ir, const Job& job)
     }
 
     if (std::abs(job.hostRate - hostRate.load()) > 0.5) return;   // the host changed rate meanwhile; a new job is waiting
-    convolver.queueRoom(convolver.buildRoom(ir::resample(ir, kModelRate, job.hostRate)));
+    convolver.setRoom(ir::resample(ir, kModelRate, job.hostRate));
     roomReady.store(true);
     generation.fetch_add(1);
 

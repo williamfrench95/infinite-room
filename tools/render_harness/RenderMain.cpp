@@ -16,7 +16,6 @@
 #include <JuceHeader.h>
 #include "OfflineRenderer.h"
 #include "PluginProcessor.h"
-#include "ConvTest.h"
 #include "Presets.h"
 
 #include <algorithm>
@@ -1125,9 +1124,6 @@ int main (int argc, char* argv[])
 
     if (hasFlag (args, "--sweep"))
         return runSweep (args);
-
-    if (hasFlag (args, "--conv-test"))
-        return runConvTest();
 
     if (hasFlag (args, "--morph-test"))
         return runMorphTest (args);
