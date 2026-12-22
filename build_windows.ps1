@@ -156,18 +156,18 @@ $renderExe     = "$CmakeBuildDir\InfiniteRoomRender_artefacts\Release\InfiniteRo
 if ($standaloneExe) { Write-Host ""; Write-Host "Standalone: $($standaloneExe.FullName)" }
 if ($vst3Folder)    { Write-Host "VST3: $($vst3Folder.FullName)" }
 
-# ── Acceptance sweep ─────────────────────────────────────────────────────────
+# ── Preset sweep ─────────────────────────────────────────────────────────
 if ($Sweep) {
-    Write-Step "Running acceptance sweep"
+    Write-Step "Running the preset sweep"
     if (-not (Test-Path $renderExe)) {
         Write-Err "Render tool not found at $renderExe (was it built with -DINFINITE_ROOM_BUILD_TOOLS=ON?)"
     }
     $sweepOut = "$BuildDir\sweep"
     New-Item -ItemType Directory -Force -Path $sweepOut | Out-Null
-    & $renderExe --sweep --out-dir $sweepOut --json "$sweepOut\sweep.json"
+    & $renderExe --sweep --out-dir $sweepOut
     $sweepCode = $LASTEXITCODE
-    if ($sweepCode -ne 0) { Write-Err "Acceptance sweep FAILED (exit $sweepCode). See $sweepOut\sweep.json" }
-    Write-OK "Acceptance sweep passed"
+    if ($sweepCode -ne 0) { Write-Err "Preset sweep failed" }
+    Write-OK "Preset sweep passed"
 }
 
 # ── Install ──────────────────────────────────────────────────────────────────

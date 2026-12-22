@@ -51,7 +51,6 @@ RUN=0
 SWEEP=0
 INCREMENTAL=0
 SKIP_HASH=0
-MODEL_URL="${INFINITE_ROOM_MODEL_URL:-}"
 
 usage() {
     cat <<'EOF'
@@ -61,10 +60,8 @@ Usage: ./build_macos.sh [options]
   --install          Copy the VST3, AU and app to ~/Library/Audio/Plug-Ins and ~/Applications
                      (no sudo) and make Logic/GarageBand re-scan Audio Units.
   --run              Open the standalone app after building.
-  --sweep            Run the acceptance sweep after building (needs the model).
+  --sweep            Check every preset after building (needs the model).
   --incremental      Skip the CMake configure step and just rebuild.
-  --model-url <url>  Download reverb_model_v7.onnx from <url> if it is missing.
-                     Defaults to $INFINITE_ROOM_MODEL_URL.
   --skip-hash        Do not verify the SHA-256 of the ONNX Runtime download.
   -h, --help         Show this help.
 EOF
@@ -78,10 +75,6 @@ while [ $# -gt 0 ]; do
         --sweep)       SWEEP=1 ;;
         --incremental) INCREMENTAL=1 ;;
         --skip-hash)   SKIP_HASH=1 ;;
-        --model-url)
-            if [ $# -lt 2 ]; then echo "--model-url needs a URL" >&2; exit 1; fi
-            MODEL_URL="$2"; shift ;;
-        --model-url=*) MODEL_URL="${1#--model-url=}" ;;
         -h|--help)     usage; exit 0 ;;
         *) echo "Unknown option: $1" >&2; usage >&2; exit 1 ;;
     esac
@@ -150,17 +143,6 @@ ok "$(git --version)"
 
 # ── Model (optional; without it the plugin runs the fallback reverb) ─────────
 step "Checking the neural model"
-if [ ! -f "$MODEL_FILE" ] && [ -n "$MODEL_URL" ]; then
-    echo "    Downloading reverb_model_v7.onnx (~139 MB) from ${MODEL_URL}"
-    mkdir -p "$(dirname "$MODEL_FILE")"
-    if curl -fL --retry 3 -o "${MODEL_FILE}.part" "$MODEL_URL"; then
-        mv "${MODEL_FILE}.part" "$MODEL_FILE"
-        ok "Model downloaded"
-    else
-        rm -f "${MODEL_FILE}.part"
-        die "Model download failed from ${MODEL_URL}"
-    fi
-fi
 if [ -f "$MODEL_FILE" ]; then
     ok "Model present: ${MODEL_FILE}"
 else
@@ -195,9 +177,6 @@ else
     echo "    SHA-256: ${actual_sha}"
     if [ "$SKIP_HASH" -eq 1 ]; then
         warn "--skip-hash: not verifying the download"
-    elif [ "${#ORT_SHA256}" -ne 64 ]; then
-        rm -f "$ORT_TGZ"
-        die "ORT_SHA256 in build_macos.sh is still a placeholder, so the download cannot be verified. Re-run with --skip-hash to continue without verification."
     elif [ "$actual_sha" != "$ORT_SHA256" ]; then
         rm -f "$ORT_TGZ"
         die "SHA-256 mismatch for ${ORT_NAME}.tgz (expected ${ORT_SHA256}). Download deleted."
@@ -248,15 +227,14 @@ check_bundle "$VST3_BUNDLE" "VST3"
 check_bundle "$AU_BUNDLE"   "AU"
 check_bundle "$APP_BUNDLE"  "Standalone"
 
-# ── Acceptance sweep ─────────────────────────────────────────────────────────
+# ── Preset sweep ─────────────────────────────────────────────────────────
 if [ "$SWEEP" -eq 1 ]; then
-    step "Running acceptance sweep"
+    step "Running the preset sweep"
     [ -x "$RENDER_TOOL" ] || die "Render tool not found at ${RENDER_TOOL}"
     SWEEP_DIR="${BUILD_DIR}/sweep"
     mkdir -p "$SWEEP_DIR"
-    "$RENDER_TOOL" --sweep --out-dir "$SWEEP_DIR" --json "${SWEEP_DIR}/sweep.json" \
-        || die "Acceptance sweep FAILED. See ${SWEEP_DIR}/sweep.json"
-    ok "Acceptance sweep passed"
+    "$RENDER_TOOL" --sweep --out-dir "$SWEEP_DIR" || die "Preset sweep failed"
+    ok "Preset sweep passed"
 fi
 
 # ── Install ──────────────────────────────────────────────────────────────────
