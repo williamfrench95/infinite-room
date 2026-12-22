@@ -1,7 +1,9 @@
 #pragma once
 #include <JuceHeader.h>
 #include "PluginProcessor.h"
-#include <array>
+#include "RoomGLRenderer.h"
+#include "RoomMotion.h"
+#include "RoomSoftwareRenderer.h"
 #include <atomic>
 
 /**
@@ -54,6 +56,14 @@ private:
         bool  valid {false};
     };
 
+    void     publishSnapshot(const RoomMotion::Frame&);
+    Snapshot readSnapshot() const;
+    bool     cameraShouldDrift() const;
+
+    void paintSoftwareScene(juce::Graphics&, juce::Rectangle<float>);
+    void paintGLOverlays(juce::Graphics&, juce::Rectangle<float>);
+    void paintCaption(juce::Graphics&);
+
     Marker hitTest(juce::Point<float>) const;
     void   writeMarker(Marker, juce::Point<float>);
     bool   projectToScreen(float wx, float wy, float wz, juce::Point<float>& out) const;
@@ -79,38 +89,12 @@ private:
     std::atomic<int> glFrames { 0 };
     bool  decided     { false };
     bool  fallbackMode{ false };
-    double lastProbeMs{ 0.0 };
 
-    // Eased room state (GL thread owns glEased*; message thread owns fbEased* for fallback).
-    struct RoomSpring { float w{6}, h{3}, l{8}, sx{2}, sy{2}, sz{1.7f}, mx{4}, my{5}, mz{1.5f};
-                        float vw{}, vh{}, vl{}, vsx{}, vsy{}, vsz{}, vmx{}, vmy{}, vmz{}; };
-    RoomSpring glRoom, fbRoom;
-    bool       glRoomInit { false };
-    bool       fbRoomInit { false };
-    double     glLastMs { 0.0 }, fbLastMs { 0.0 };
-    float      glPhase  { 0.0f }, fbPhase { 0.0f };
-
-    //── GL resources (created in newOpenGLContextCreated) ──────────────────────
-    struct Prog
-    {
-        std::unique_ptr<juce::OpenGLShaderProgram> p;
-        int uMvp {-1}, uModel {-1}, uColour {-1};
-        int uOrigin {-1}, uEdgeU {-1}, uEdgeV {-1};
-        int uDims {-1}, uTime {-1}, uDrift {-1}, uBands {-1}, uGain {-1}, uHazeCol {-1};
-        int uDashCount {-1};
-        int uRoomMin {-1}, uRoomMax {-1}, uClip {-1};
-        int aPos {-1}, aFace {-1}, aCorner {-1}, aUnit {-1}, aPhase {-1};
-    };
-    Prog basicProg, faceProg, radialProg, dashProg, hazeProg;
-
-    unsigned int vao        { 0 };
-    unsigned int circleVBO  { 0 };   // 64-point unit circle (XY plane)
-    unsigned int segVBO     { 0 };   // 2-point unit segment (0,0,0)->(1,0,0)
-    unsigned int faceVBO    { 0 };   // unit face (0,0)-(1,1)
-    unsigned int quadVBO    { 0 };   // -1..1 billboard corners
-    unsigned int hazeVBO    { 0 };   // 4000 * (vec3 unit pos + float phase)
-    static constexpr int kCircleSegs = 64;
-    static constexpr int kHazeCount  = 4000;
+    // The GL thread owns the gl* members, the message thread the software ones.
+    RoomMotion           glMotion;
+    RoomMotion           softwareMotion;
+    RoomGLRenderer       glRenderer { processor };
+    RoomSoftwareRenderer softwareRenderer { processor };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(RoomStage)
 };

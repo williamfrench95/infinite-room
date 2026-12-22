@@ -130,6 +130,10 @@ set(INFINITE_ROOM_SOURCES
     Source/ui/DecayView.cpp
     Source/ui/MorphPadView.cpp
     Source/ui/RoomStage.cpp
+    Source/ui/RoomMotion.cpp
+    Source/ui/RoomGLResources.cpp
+    Source/ui/RoomGLRenderer.cpp
+    Source/ui/RoomSoftwareRenderer.cpp
 )
 set(INFINITE_ROOM_DEFINITIONS
     JUCE_WEB_BROWSER=0
