@@ -1,0 +1,8 @@
+torch>=2.2
+numpy>=1.26
+scipy>=1.11
+soundfile>=0.12
+tqdm>=4.65
+pyroomacoustics>=0.9
+onnx>=1.15
+onnxruntime>=1.18

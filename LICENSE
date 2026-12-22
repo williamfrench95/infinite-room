@@ -1,0 +1,31 @@
+Copyright (c) 2026 William French. All rights reserved.
+
+This repository is published as a portfolio. It is not open source.
+
+"The Work" means the source code, documentation, designs and images in this
+repository, and any Infinite Room model weights, whether or not they are
+included here.
+
+You may:
+
+  - read the Work;
+  - download, build and run it, unmodified except where needed to make it
+    build, privately and only to evaluate it or the author's skills.
+
+Without prior written permission from the author you may not:
+
+  - use the Work, or any part of it, in another project, product or service,
+    commercial or not;
+  - publish, distribute, sublicense or sell the Work, builds of it, or anything
+    derived from it;
+  - use the Work, the model weights or their output to train or distil a
+    machine learning model.
+
+Rights you hold under GitHub's Terms of Service, such as viewing and forking
+the repository on GitHub, and rights that cannot be excluded by law are not
+affected. Third-party components keep their own licences.
+
+THE WORK IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,
+INCLUDING THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE
+AND NONINFRINGEMENT. TO THE EXTENT PERMITTED BY LAW, THE AUTHOR IS NOT LIABLE
+FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM THE WORK OR ITS USE.

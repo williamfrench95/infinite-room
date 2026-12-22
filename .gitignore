@@ -1,0 +1,50 @@
+# Secrets
+.env
+*.pem
+*.key
+*_key
+id_*
+
+# Local tooling
+.claude/
+.codex/
+
+# Model weights and archives
+*.onnx
+*.pt
+*.tar.gz
+*.zip
+
+# Build output
+build/
+build-macos/
+cmake-build/
+InfiniteRoom-build/
+InfiniteRoom_artefacts/
+dist/
+.vs/
+*.user
+*.suo
+*.sln
+
+# Dependencies, fetched by the build scripts
+ThirdParty/
+
+# Local leftovers
+Source/archive/
+Source/models/
+Source/Resources/
+*.log
+
+# OS and Python
+.DS_Store
+Thumbs.db
+__pycache__/
+*.pyc
+
+# Training output
+training/**/data/
+training/**/runs/
+training/**/checkpoints/
+training/**/exported/
+*.npy

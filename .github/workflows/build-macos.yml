@@ -1,0 +1,129 @@
+name: Build macOS (VST3, AU, Standalone)
+
+# Runs on pushes to main and feature/**, and on manual dispatch.
+on:
+  push:
+    branches:
+      - main
+      - 'feature/**'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+
+    defaults:
+      run:
+        shell: bash
+
+    env:
+      ORT_VERSION: "1.18.1"
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      # ThirdParty/ is gitignored and there are no submodules, so fetch the deps here.
+      - name: Fetch JUCE 8.0.12
+        run: git clone --depth 1 --branch 8.0.12 https://github.com/juce-framework/JUCE ThirdParty/JUCE
+
+      - name: Fetch r8brain (7.1, pinned commit)
+        run: git clone https://github.com/avaneev/r8brain-free-src ThirdParty/r8brain && git -C ThirdParty/r8brain checkout --quiet 5c44bebe9c477d47b1dc7037fcaae2794ff2b4e1
+
+      - name: Download ONNX Runtime (universal2)
+        run: |
+          set -euo pipefail
+          name="onnxruntime-osx-universal2-${ORT_VERSION}"
+          curl -fL --retry 3 -o "${name}.tgz" "https://github.com/microsoft/onnxruntime/releases/download/v${ORT_VERSION}/${name}.tgz"
+          sha="$(shasum -a 256 "${name}.tgz" | awk '{print $1}')"
+          echo "SHA-256 of ${name}.tgz: ${sha}"
+          echo "ONNX Runtime \`${name}.tgz\` SHA-256: \`${sha}\` (ORT_SHA256 in build_macos.sh)" >> "$GITHUB_STEP_SUMMARY"
+          # Once ORT_SHA256 in build_macos.sh is filled in, hold the download to it.
+          expected="$(sed -n 's/^ORT_SHA256="\([0-9a-f]\{64\}\)"$/\1/p' build_macos.sh)"
+          if [ -n "$expected" ] && [ "$expected" != "$sha" ]; then
+            echo "::error::ONNX Runtime SHA-256 ${sha} does not match ORT_SHA256 ${expected} in build_macos.sh"
+            exit 1
+          fi
+          if [ -z "$expected" ]; then
+            echo "::notice::ORT_SHA256 in build_macos.sh is a placeholder; set it to ${sha}"
+          fi
+          # Expands to ThirdParty/onnxruntime/<name>/lib/libonnxruntime.<ver>.dylib (CMake default ORT_DIR on Apple).
+          mkdir -p ThirdParty/onnxruntime
+          tar -xzf "${name}.tgz" -C ThirdParty/onnxruntime
+          rm "${name}.tgz"
+          ls "ThirdParty/onnxruntime/${name}/lib"
+
+      # Optional: fetch the neural model before configuring so it is bundled and the
+      # sweep and host test can run. Set the repository variable INFINITE_ROOM_MODEL_URL.
+      - name: Download model
+        if: vars.INFINITE_ROOM_MODEL_URL != ''
+        run: |
+          mkdir -p Resources
+          curl -fL --retry 3 -o Resources/reverb_model_v7.onnx "${{ vars.INFINITE_ROOM_MODEL_URL }}"
+
+      - name: Configure
+        run: cmake -S . -B build-macos -DCMAKE_BUILD_TYPE=Release -DINFINITE_ROOM_BUILD_TOOLS=ON
+
+      - name: Build
+        run: cmake --build build-macos --config Release --parallel "$(sysctl -n hw.ncpu)"
+
+      - name: Convolver test
+        run: build-macos/InfiniteRoomRender_artefacts/Release/InfiniteRoomRender --conv-test
+
+      - name: Acceptance sweep
+        if: vars.INFINITE_ROOM_MODEL_URL != ''
+        run: |
+          mkdir -p sweep
+          build-macos/InfiniteRoomRender_artefacts/Release/InfiniteRoomRender --sweep --out-dir sweep --json sweep/sweep.json
+
+      - name: Host test (VST3 loaded the way a DAW loads it)
+        if: vars.INFINITE_ROOM_MODEL_URL != ''
+        run: |
+          build-macos/InfiniteRoomHostTest_artefacts/Release/InfiniteRoomHostTest \
+            "build-macos/InfiniteRoom_artefacts/Release/VST3/Infinite Room.vst3" --no-editor --timeout 40
+
+      - name: Sweep and host test skipped (no model URL)
+        if: vars.INFINITE_ROOM_MODEL_URL == ''
+        run: echo "::notice::INFINITE_ROOM_MODEL_URL is not set - skipping acceptance sweep and host test"
+
+      # upload-artifact drops file permissions, which breaks app bundles, so each bundle
+      # is zipped with ditto first (keeps permissions, symlinks and the code signature).
+      - name: Zip bundles
+        run: |
+          set -euo pipefail
+          art="build-macos/InfiniteRoom_artefacts/Release"
+          mkdir -p dist
+          ditto -c -k --keepParent "${art}/VST3/Infinite Room.vst3"      "dist/Infinite Room.vst3.zip"
+          ditto -c -k --keepParent "${art}/AU/Infinite Room.component"   "dist/Infinite Room.component.zip"
+          ditto -c -k --keepParent "${art}/Standalone/Infinite Room.app" "dist/Infinite Room.app.zip"
+
+      - name: Upload VST3 bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: InfiniteRoom-macOS-VST3
+          path: dist/Infinite Room.vst3.zip
+
+      - name: Upload AU bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: InfiniteRoom-macOS-AU
+          path: dist/Infinite Room.component.zip
+
+      - name: Upload Standalone
+        uses: actions/upload-artifact@v4
+        with:
+          name: InfiniteRoom-macOS-Standalone
+          path: dist/Infinite Room.app.zip
+
+      - name: Upload sweep results
+        uses: actions/upload-artifact@v4
+        with:
+          name: InfiniteRoom-macOS-sweep
+          path: sweep
+          if-no-files-found: ignore
+
+      # Last, so the artefacts above are uploaded either way. The build is already done;
+      # this exercises build_macos.sh itself (prerequisite checks, dependency sentinels,
+      # rebuild, bundle checks, install to ~/Library on the runner, artefact listing).
+      - name: Smoke-test build_macos.sh
+        run: ./build_macos.sh --incremental --install
