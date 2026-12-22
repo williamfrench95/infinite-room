@@ -1,9 +1,4 @@
-"""Python mirror of the NEW C++ room mapping for the Infinite Room plugin.
-
-This is the contract the plugin uses to turn six user knobs into the 16
-geometry features the ONNX reverb model consumes.  Keep this in exact sync
-with the C++ implementation.
-"""
+"""Python version of Source/model/RoomMapper.h: from the plugin's knobs to the network's 16 inputs."""
 import math
 
 LN10 = math.log(10.0)
@@ -21,7 +16,7 @@ PRESETS = [
     ("Ambient Space",     4.00, 0.05, 0.70, 0.5, 0.1, 0.5, 0.9, 0, 0.80, 2.0),
     ("Tiled Bathroom",    0.90, 0.30, 0.40, 0.40, 0.60, 0.60, 0.40, 0, 0.45, 0.6),
     ("Empty Warehouse",   2.50, 0.20, 0.55, 0.3, 0.3, 0.7, 0.7, 0, 0.70, 1.7),
-    ("Car Interior",      0.25, 0.85, 0.20, 0.35, 0.60, 0.65, 0.40, 0, 0.30, 0.5),
+    ("Car Interior",      0.30, 0.85, 0.20, 0.35, 0.60, 0.65, 0.40, 0, 0.30, 0.5),
     ("Underground Vault", 3.20, 0.12, 0.65, 0.4, 0.3, 0.6, 0.7, 0, 0.65, 1.3),
 ]
 
@@ -67,7 +62,7 @@ def sabine_t60(width, length, height, absorption):
 # measured decay on the knob.  Grid definition (Schroeder T20x3, mean of L/R):
 # notch the k*fs/16 comb, run enforce_decay with target = 2*fed to strip the
 # slow late floor while keeping the natural early decay, no damping.  Exact
-# mirror of ir::calib in Source/RoomMapper.h; regenerate with calibrate_t60.py.
+# mirror of ir::calib in Source/model/RoomMapper.h; regenerate with calibrate_t60.py.
 # ---------------------------------------------------------------------------
 CALIB_SIZES = [0.5, 0.8, 1.1, 1.4, 1.7, 2.0]
 CALIB_FED = [0.3, 0.5, 0.8, 1.2, 1.8, 2.5, 3.2, 4.0]

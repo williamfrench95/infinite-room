@@ -1,7 +1,7 @@
 """Simulate the stage-one training set: shoebox rooms rendered with pyroomacoustics.
 
 Each room becomes audio/sample_<i>.npy (float32, 2 x 120000, 48 kHz, peak-normalised) and
-row i of features_v4.npy:
+row i of features.npy:
 
     width, length, height (m) | T60 (s) | absorption x 6 bands | source xyz (m) | mic xyz (m)
 
@@ -86,7 +86,7 @@ def main():
     args = parser.parse_args()
 
     (args.out / "audio").mkdir(parents=True, exist_ok=True)
-    features_path = args.out / "features_v4.npy"
+    features_path = args.out / "features.npy"
 
     # Rows of NaN are rooms still to render, so an interrupted run resumes where it stopped.
     features = np.full((args.count, 16), np.nan, dtype=np.float32)

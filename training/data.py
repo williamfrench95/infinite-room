@@ -11,7 +11,7 @@ class SyntheticRooms(Dataset):
 
     def __init__(self, root):
         self.audio = Path(root) / "audio"
-        self.features = np.load(Path(root) / "features_v4.npy").astype(np.float32)
+        self.features = np.load(Path(root) / "features.npy").astype(np.float32)
         self.indices = np.flatnonzero(np.isfinite(self.features[:, 0]))
 
     def __len__(self):

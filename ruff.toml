@@ -1,0 +1,9 @@
+line-length = 120
+src = ["training", "tools/analysis"]
+
+[lint]
+select = ["E", "F", "W", "I", "B"]
+ignore = ["B905"]
+
+[lint.per-file-ignores]
+"training/generate_dataset.py" = ["E402"]   # thread limits are set before NumPy is imported

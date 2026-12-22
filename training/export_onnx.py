@@ -2,7 +2,7 @@
 
 The export is checked against PyTorch before the script reports success.
 
-    python export_onnx.py runs/adversarial/best.pt ../../Resources/reverb_model_v7.onnx
+    python export_onnx.py runs/adversarial/best.pt ../Resources/reverb_model_v7.onnx
 """
 import argparse
 from pathlib import Path

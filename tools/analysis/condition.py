@@ -1,4 +1,4 @@
-"""Python mirror of Source/IRConditioner.h.
+"""Python mirror of Source/model/IRConditioner.cpp.
 
 Everything the plugin does to a fresh model IR before the convolver, at the
 model's 48 kHz:
@@ -9,13 +9,21 @@ model's 48 kHz:
      exponential wherever it sits above it (early part untouched)
   4. hybrid tail: keep the model's direct sound and early reflections, replace
      the diffuse tail with decorrelated shaped noise from a FIXED seed
-  5. energy normalisation: unit mean per-channel energy
+  5. a 200 ms fade at the end
+  6. energy normalisation: unit mean per-channel energy
 
 condition_ir(x, sr, damping, t60_target, ...) -> (conditioned [ch,n], info).
 """
 import numpy as np
 
 import irmetrics
+
+
+def _fade_out_end(x, sr):
+    """Fade the last 200 ms, where the response stops at 2.5 s."""
+    n = min(x.shape[1], int(0.2 * sr))
+    x[:, -n:] *= 0.5 + 0.5 * np.cos(np.pi * np.arange(1, n + 1) / n)
+    return x
 
 
 def _damping(x, sr, damping, t60):
@@ -46,7 +54,7 @@ def _moving_average(v, k):
     return out
 
 
-def _enforce_decay(x, sr, t60_target, tref_s=0.05, win_s=0.02, hop_s=0.01,
+def enforce_decay(x, sr, t60_target, tref_s=0.05, win_s=0.02, hop_s=0.01,
                    smooth_s=0.1, max_cut_db=80.0):
     """Pull the late envelope down to t60_target (mirror of ir::enforceDecay)."""
     n = x.shape[1]
@@ -116,7 +124,7 @@ def enforcement_looseness(t60_target):
 
 
 # ---------------------------------------------------------------------------
-# Hybrid tail (mirror of ir::tail in Source/IRConditioner.h).
+# Hybrid tail (mirror of Source/model/SyntheticTail.cpp).
 #
 # Keep the model's direct sound and early reflections; synthesise the diffuse
 # tail as decorrelated shaped noise from a FIXED seed.  The tail starts at a
@@ -331,10 +339,11 @@ def condition_ir(x, sr, damping, t60_target, notch=True, enforce=True,
         x = irmetrics.notch_filter(x, sr, irmetrics.upsampler_notch_freqs(sr))
     x = _damping(x, sr, damping, t60_target)
     if enforce:
-        x = _enforce_decay(x, sr, t60_target * enforcement_looseness(t60_target))
+        x = enforce_decay(x, sr, t60_target * enforcement_looseness(t60_target))
     tail_start = 0.0
     if hybrid_tail:
         x, tail_start = synthesise_tail(x, sr, t60_target, damping, room_volume, seed)
+    x = _fade_out_end(x, sr)
     x, g = _normalise_energy(x, target_energy)
     info = {
         'onset': irmetrics.onset(x),

@@ -5,9 +5,10 @@ scripts used to diagnose the model: Schroeder T20*3 decay times,
 octave-band decay, onset detection, narrowband tail-peak search and stereo
 correlation.
 """
+import json
 import os
 import sys
-import json
+
 import numpy as np
 from scipy.io import wavfile
 from scipy.signal import butter, sosfiltfilt
@@ -129,7 +130,7 @@ def stereo_corr(x):
 
 
 def _rbj_notch(fs, f0, q):
-    """RBJ cookbook notch biquad (matches ir::detail::makeNotch)."""
+    """RBJ cookbook notch biquad."""
     w0 = 2.0 * np.pi * f0 / fs
     alpha = np.sin(w0) / (2.0 * q)
     cosw0 = np.cos(w0)
@@ -145,7 +146,7 @@ def upsampler_notch_freqs(sr):
 
 
 def notch_filter(x, sr, freqs, Q=30.0):
-    """Forward RBJ notch cascade over `freqs` (Hz).  Mirrors ir::notchUpsamplerTones.
+    """Forward RBJ notch cascade over `freqs` (Hz).  Mirrors IRConditioner.cpp.
 
     x is [ch, n]; each notch is a causal (forward) biquad in series, the same
     single-pass processing the plugin does on the inference thread (not

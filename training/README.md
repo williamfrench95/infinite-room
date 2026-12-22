@@ -1,13 +1,13 @@
 # Training
 
 The code for the model in the plugin: a conditional generator trained by regression, then
-fine-tuned adversarially. It is the project's fourth model version, hence [`v4/`](v4).
+fine-tuned adversarially.
 
 These are cleaned-up versions of the scripts behind the plugin's model. Server paths and
 monitoring are gone; the architecture, losses and hyperparameters are the originals. The
 datasets and checkpoints are not included.
 
-## The pipeline (`v4/`)
+## The pipeline
 
 ```mermaid
 flowchart LR
@@ -21,7 +21,6 @@ flowchart LR
 
 ```bash
 pip install -r requirements.txt
-cd v4
 python test_pipeline.py        # every step on a handful of rooms, on CPU
 
 python generate_dataset.py --out data/synthetic
@@ -29,7 +28,8 @@ python prepare_real_irs.py --input recordings/ --out data/real
 python train_regression.py --data data/synthetic --out runs/regression
 python train_adversarial.py --synthetic data/synthetic --real data/real \
     --generator runs/regression/best.pt --out runs/adversarial
-python export_onnx.py runs/adversarial/best.pt ../../Resources/reverb_model_v7.onnx
+python export_onnx.py runs/adversarial/best.pt ../Resources/reverb_model_v7.onnx
+python evaluate.py ../Resources/reverb_model_v7.onnx
 ```
 
 ### Data
@@ -59,6 +59,29 @@ the 34.8 M parameters.
 The measured rooms have no feature labels, so they are used only as "real" examples for the
 discriminators, unpaired. The simulated rooms keep the generator tied to its controls.
 
+### Evaluation
+
+`evaluate.py` simulates 200 rooms from a separate seed and compares each response with the
+simulation (medians, about six minutes on a laptop):
+
+| | T60 error | Decay curve error | Early reflections, correlation | C50 error | Octave band error |
+|---|---|---|---|---|---|
+| Noise | 23 % | 4.4 dB | 0.80 | 0.5 dB | 0.4 dB |
+| Network | 7 % | 1.8 dB | 0.75 | 1.0 dB | 1.4 dB |
+| Noise, true decay | 0 % | 1.2 dB | 0.80 | 1.7 dB | 0.4 dB |
+| Plugin, true decay | 2 % | 1.4 dB | 0.74 | 1.3 dB | 1.5 dB |
+
+The baseline is white noise with an exponential decay, starting when the direct sound arrives.
+A simulated room does not decay exactly as asked. The first two rows know only what was asked;
+the last two get the decay the simulation turned out to have, because the plugin enforces the
+decay on its knob. "Early reflections" compares the level in each of the first 80 ms.
+
+- The network learned how the geometry changes the decay. That is where it beats the formula.
+- Its early reflections are no closer to the simulation than noise, and its tonal balance is
+  worse.
+- Once the decay is known, the noise does about as well. On these measures the network adds
+  little to the plugin beyond the decay. Whether it sounds better needs a listening test.
+
 ## What I learned
 
 - **Regression first.** A separate GAN experiment, a 16.9 M-parameter generator with FiLM
@@ -66,8 +89,11 @@ discriminators, unpaired. The simulated rooms keep the generator tied to its con
   adversarial stage from a converged regression model and did not collapse.
 - **Transposed convolutions leave tones.** The outputs carry tones at multiples of fs/16.
   The plugin notches them out.
-- **The dataset set the ceiling.** All six absorption bands shared one value, so the model
-  ignores them, and no amount of training on that data could fix it.
+- **The dataset set the ceiling.** All six absorption bands shared one value. The model never
+  saw a room that absorbs highs and lows differently, so it cannot make one, and no amount of
+  training on that data could fix it.
+- **Hold rooms back from the start.** There was no validation split, so the best epoch was
+  chosen on the training loss. [`evaluate.py`](evaluate.py) came later.
 - **Loss was the wrong thing to watch.** The defects that mattered, decay error and tonal
   tails, only showed up in acoustic measurements. Those now live in
   [`tools/analysis`](../tools/analysis).

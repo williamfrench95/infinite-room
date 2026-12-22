@@ -10,6 +10,7 @@ Prints every event with its time and ratio, plus a summary line; exits 1 if any 
 exceeds the threshold.
 """
 import sys
+
 import numpy as np
 import soundfile as sf
 

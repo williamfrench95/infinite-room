@@ -29,7 +29,7 @@ def main():
     with tempfile.TemporaryDirectory() as folder:
         work = Path(folder)
         run("generate_dataset.py", "--out", work / "synthetic", "--count", 4, "--workers", 2)
-        features = np.load(work / "synthetic/features_v4.npy")
+        features = np.load(work / "synthetic/features.npy")
         assert features.shape == (4, 16) and np.isfinite(features).all()
 
         # Stand-ins for measured rooms: decaying noise. The third is too dry and must be rejected.
