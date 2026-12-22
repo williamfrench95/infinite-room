@@ -7,15 +7,15 @@
  *
  *  1. Notches at multiples of fs/16, where the generator's upsampling layers leave tones that
  *     decay far more slowly than the room.
- *  2. Damping. The network ignores its absorption inputs, because its training data held six equal
- *     values, so the control is a filter here: highs lose level and die up to twice as fast.
+ *  2. Damping. The network cannot absorb highs and lows differently, because its training rooms had
+ *     one absorption value for all bands. So the control is a filter: highs die up to twice as fast.
  *  3. Decay. The network's late tail is a floor that falls too slowly. Where the envelope sits
  *     above the requested decay it is pulled down to it.
  *  4. The diffuse tail is replaced by shaped noise (see SyntheticTail.h).
  *  5. A short fade at the end, where the response stops at 2.5 s.
  *  6. Unit energy per channel, so every room has the same loudness for noise-like input.
  *
- * The direct sound stays where the network put it: that delay is the distance from source to mic.
+ * The direct sound stays where the network put it, which is roughly the distance from source to mic.
  */
 namespace ir
 {

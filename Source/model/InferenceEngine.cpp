@@ -47,14 +47,14 @@ bool InferenceEngine::load(const juce::File& modelFile)
 {
     jassert(! thread.joinable());
 
-    if (! modelFile.existsAsFile())
-    {
-        error = "model file not found";
-        return false;
-    }
     if (! ortruntime::ensureLoaded())
     {
         error = ortruntime::getError();
+        return false;
+    }
+    if (! modelFile.existsAsFile())
+    {
+        error = "model file not found";
         return false;
     }
     // A GPU provider can accept the options and still fail to compile this graph; the CPU always runs it.

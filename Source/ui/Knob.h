@@ -22,7 +22,7 @@ public:
     void paint(juce::Graphics&) override;
     void resized() override;
 
-    // Motion (see docs/DESIGN.md §5): forwarded from the child slider.
+    // Forwarded from the child slider.
     void mouseEnter(const juce::MouseEvent&) override;
     void mouseExit(const juce::MouseEvent&) override;
     void mouseDown(const juce::MouseEvent&) override;

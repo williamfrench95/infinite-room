@@ -216,14 +216,14 @@ void MorphPadView::paint(juce::Graphics& g)
     g.setColour(theme::amber);
     g.fillEllipse(dx - 9.0f, dy - 9.0f, 18.0f, 18.0f);
 
-    // Readout bottom-centre inside the pad.
+    // Readout in the bottom left corner, clear of the crosshair at the centre.
     g.setFont(theme::dataFont(9.0f));
     g.setColour(theme::fog);
     const juce::String readout = juce::String(juce::roundToInt(pos.x * 100.0f)) + " % " + kMidDot
                                + " " + juce::String(juce::roundToInt(pos.y * 100.0f)) + " %";
     g.drawText(readout,
-               juce::Rectangle<float>(pr.getCentreX() - 60.0f, pr.getBottom() - 16.0f, 120.0f, 12.0f),
-               juce::Justification::centred);
+               juce::Rectangle<float>(pr.getX() + 10.0f, pr.getBottom() - 20.0f, 120.0f, 12.0f),
+               juce::Justification::centredLeft);
 }
 
 //==============================================================================

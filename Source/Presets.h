@@ -3,11 +3,8 @@
 #include <string>
 
 /**
- * Factory presets for Infinite Room.
- *
- * Every room parameter here goes through ir::mapKnobsToRoom(), so a preset is a
- * physically consistent room inside the model's training range: `size` sets the
- * dimensions, `decayTime` sets T60, and absorption is derived from both.
+ * The factory presets. Size and decay go through ir::mapKnobsToRoom(), which finds a room the
+ * network knows and derives its absorption.
  */
 struct Preset
 {
@@ -39,7 +36,7 @@ static const Preset kFactoryPresets[kNumPresets] =
     { "Ambient Space",       4.0f,  0.05f, 0.70f, 0.5f,  0.1f,  0.5f,  0.9f,  0.f,   0.80f, 2.0f },
     { "Tiled Bathroom",      0.9f,  0.30f, 0.40f, 0.40f, 0.60f, 0.60f, 0.40f, 0.f,   0.45f, 0.6f },
     { "Empty Warehouse",     2.5f,  0.20f, 0.55f, 0.3f,  0.3f,  0.7f,  0.7f,  0.f,   0.70f, 1.7f },
-    { "Car Interior",        0.25f, 0.85f, 0.20f, 0.35f, 0.60f, 0.65f, 0.40f, 0.f,   0.30f, 0.5f },
+    { "Car Interior",        0.3f,  0.85f, 0.20f, 0.35f, 0.60f, 0.65f, 0.40f, 0.f,   0.30f, 0.5f },
     { "Underground Vault",   3.2f,  0.12f, 0.65f, 0.4f,  0.3f,  0.6f,  0.7f,  0.f,   0.65f, 1.3f },
 };
 

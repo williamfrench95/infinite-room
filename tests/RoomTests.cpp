@@ -11,7 +11,7 @@ public:
 
     void runTest() override
     {
-        beginTest("Every control position is a room the network was trained on");
+        beginTest("Dimensions, positions and absorption match the training rooms");
         mapsInsideTrainingRange();
 
         beginTest("Decay is measured correctly");

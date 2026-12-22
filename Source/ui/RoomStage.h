@@ -7,7 +7,7 @@
 #include <atomic>
 
 /**
- * RoomStage — the live 3D room (docs/DESIGN.md §4). A glass shoebox rendered on the GPU
+ * The live 3D room. A glass shoebox rendered on the GPU
  * that breathes with the audio: wavefronts leave the source on every dry transient, the
  * diffuse tail is a field of haze whose brightness is the wet signal, and dragging the
  * source or listener on the floor writes the position parameters.
@@ -63,6 +63,7 @@ private:
     void paintSoftwareScene(juce::Graphics&, juce::Rectangle<float>);
     void paintGLOverlays(juce::Graphics&, juce::Rectangle<float>);
     void paintCaption(juce::Graphics&);
+    juce::String dimensionsCaption() const;
 
     Marker hitTest(juce::Point<float>) const;
     void   writeMarker(Marker, juce::Point<float>);
@@ -84,6 +85,8 @@ private:
     // GL <-> message thread snapshot.
     mutable juce::SpinLock snapshotLock;
     Snapshot snapshot;
+
+    juce::String caption;   // as last painted
 
     // Fallback / probe.
     std::atomic<int> glFrames { 0 };

@@ -12,7 +12,7 @@
 #include "ui/MorphPadView.h"
 
 /**
- * InfiniteRoomEditor — the v3 window (docs/DESIGN.md). Default 1000 × 712, resizable
+ * InfiniteRoomEditor: the plugin window. Default 1000 × 712, resizable
  * with a fixed aspect ratio: every child lives inside a fixed-size `content` component
  * that the editor scales with an AffineTransform. Night ground, frosted glass, one light.
  */

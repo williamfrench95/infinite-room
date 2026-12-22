@@ -5,29 +5,15 @@
 #include <cmath>
 
 /**
- * RoomMapper — turns the plugin's knobs into a physically consistent shoebox room
- * expressed in the exact units and ranges the neural model was trained on.
+ * Turns the plugin's knobs into a room like the ones the network was trained on.
  *
- * The training generator sampled room dimensions uniformly in
- *   [3, 15] × [3, 20] × [2.5, 6] metres,
- * a target T60, and then derived ONE energy absorption coefficient with
- * pyroomacoustics.inverse_sabine(t60, dims). The six absorption slots of the
- * 16-value feature vector always held that same value. Source and mic were
- * placed at least 0.5 m from every wall.
+ * The training rooms were 3-15 x 3-20 x 2.5-6 m, with source and mic at least 0.5 m from every
+ * wall, a T60 of 0.5-4.0 s, and one absorption value that follows from T60 and the dimensions by
+ * Sabine's formula. Inputs that contradict each other, such as a tiny room with a long decay and
+ * high absorption, are outside anything the network has seen.
  *
- * Feeding the model anything outside that manifold (tiny rooms with long decays,
- * absorption unrelated to T60, source on top of the mic) makes it interpolate
- * between contradictions, which is what the old buildFeatureVector() did.
- *
- * Calibration: even with consistent inputs the model's early decay does not equal the
- * T60 it is fed (longer for mid/large rooms, shorter for the smallest). calib::
- * fedT60ForTarget() inverts a measured response table (September 2026, shipped model)
- * so the natural early decay lands on the knob; IRConditioner's decay enforcement then
- * removes the model's slow late floor. Targets below the table floor (about 0.2 s in a
- * booth) are fed the minimum and read a little short.
- *
- * Feature layout (index): 0 width, 1 length, 2 height, 3 t60,
- *                         4–9 absorption ×6, 10–12 source xyz, 13–15 mic xyz.
+ * The Decay knob goes down to 0.3 s. Between that and 0.5 s the network extrapolates, and the
+ * decay is right because IRConditioner enforces it.
  */
 namespace ir
 {
@@ -44,12 +30,10 @@ struct Knobs
 /** A consistent room in metres and seconds. */
 struct Room
 {
-    float width  {6.0f};    // feature 0, trained range 3 – 15 m
-    float length {8.0f};    // feature 1, trained range 3 – 20 m
-    float height {3.0f};    // feature 2, trained range 2.5 – 6 m
-    float t60    {2.0f};    // the decay the user asked for (after physical clamping)
-    float t60Model {2.0f};  // feature 3: the calibrated value fed to the model
-    float absorption {0.3f};  // features 4–9 (same value in all six), consistent with t60Model
+    float width {6.0f}, length {8.0f}, height {3.0f};
+    float t60        {2.0f};   // the decay asked for, or the shortest this room can have
+    float t60Model   {2.0f};   // the value given to the network to get it, see calib
+    float absorption {0.3f};   // follows from t60Model
     float srcX {2.0f}, srcY {2.0f}, srcZ {1.7f};
     float micX {4.0f}, micY {5.0f}, micZ {1.5f};
 };
@@ -93,11 +77,8 @@ inline void sizeToDimensions(float size, float& w, float& l, float& h) noexcept
 //==============================================================================
 namespace calib
 {
-    // Early decay of the shipped model's output when fed kFed[j] seconds with the consistent
-    // mapping above, per size knob kSizes[i]: Schroeder T20×3 (mean of L/R) after the fs/16
-    // notch comb and with the late floor removed (decay enforcement at a loose 2×fed), so the
-    // number reflects the model's own early decay, which enforcement then only trims.
-    // Source: tools/analysis/calibrate_t60.py, 2 September 2026.
+    // The network's early decay is not quite the T60 it is given. This is what it gives, for
+    // each size (row) and T60 (column), measured by tools/analysis/calibrate_t60.py.
     constexpr int   kNumSizes = 6, kNumFed = 8;
     constexpr float kSizes[kNumSizes] = { 0.5f, 0.8f, 1.1f, 1.4f, 1.7f, 2.0f };
     constexpr float kFed[kNumFed]     = { 0.3f, 0.5f, 0.8f, 1.2f, 1.8f, 2.5f, 3.2f, 4.0f };
@@ -216,6 +197,8 @@ inline Room mapKnobsToRoom(const Knobs& k) noexcept
     return r;
 }
 
+/** The network's inputs: dimensions, T60, absorption in six bands, source and mic positions. The
+    training data had the same absorption in every band. */
 inline std::array<float, 16> roomToFeatures(const Room& r) noexcept
 {
     return {
@@ -224,18 +207,6 @@ inline std::array<float, 16> roomToFeatures(const Room& r) noexcept
         r.srcX, r.srcY, r.srcZ,
         r.micX, r.micY, r.micZ
     };
-}
-
-inline float srcMicDistance(const Room& r) noexcept
-{
-    const float dx = r.micX - r.srcX, dy = r.micY - r.srcY, dz = r.micZ - r.srcZ;
-    return std::sqrt(dx * dx + dy * dy + dz * dz);
-}
-
-/** Time the direct sound takes to reach the mic: the room's built-in pre-delay. */
-inline float propagationDelaySeconds(const Room& r) noexcept
-{
-    return srcMicDistance(r) / kSpeedOfSound;
 }
 
 inline bool featuresEqual(const std::array<float, 16>& a, const std::array<float, 16>& b, float tol = 1.0e-4f) noexcept

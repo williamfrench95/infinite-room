@@ -249,9 +249,13 @@ void RoomStage::timerCallback()
     }
 
     if (fallbackMode)
+    {
         repaint();
-    else
-        context.triggerRepaint();
+        return;
+    }
+    if (caption != dimensionsCaption())   // GL frames leave the painted overlay as it is
+        repaint();
+    context.triggerRepaint();
 }
 
 //==============================================================================
@@ -308,17 +312,22 @@ void RoomStage::paintGLOverlays(juce::Graphics& g, juce::Rectangle<float> rf)
     }
 }
 
+juce::String RoomStage::dimensionsCaption() const
+{
+    const auto room = processor.getCurrentRoom();
+    return juce::String(room.width, 1) + " " + kTimes + " "
+         + juce::String(room.length, 1) + " " + kTimes + " "
+         + juce::String(room.height, 1) + " m";
+}
+
 // Section label and the room dimensions, common to both modes.
 void RoomStage::paintCaption(juce::Graphics& g)
 {
     theme::drawSectionLabel(g, getLocalBounds().reduced(12).removeFromTop(14), "ROOM");
 
-    const Snapshot snap = readSnapshot();
+    caption = dimensionsCaption();
     g.setFont(theme::dataFont(11.0f));
     g.setColour(theme::fog);
-    const juce::String caption = juce::String(snap.w, 1) + " " + kTimes + " "
-                               + juce::String(snap.l, 1) + " " + kTimes + " "
-                               + juce::String(snap.h, 1) + " m";
     auto capArea = getLocalBounds().reduced(12).removeFromBottom(14).toFloat();
     g.drawText(caption, capArea, juce::Justification::centredLeft);
 }

@@ -4,7 +4,7 @@
 #include <InfiniteRoomFonts.h>
 
 /**
- * Theme v3 — "the room is the instrument" (docs/DESIGN.md).
+ * Colours, fonts and shared drawing.
  * Night, glass, one light (upper left, 24°), one hue (amber). Bundled OFL fonts.
  *
  * bg, panel, panelEdge, text, textDim, accent, accentDim and the font accessors below are
