@@ -48,9 +48,9 @@ void RoomConvolver::setRoom(const juce::AudioBuffer<float>& ir)
 
 void RoomConvolver::collectGarbage()
 {
-    RoomSlots::Pointer unused[std::size(rooms.retired)];   // freed after the lock is released
+    decltype(rooms.retired) unused;   // freed after the lock is released
     const juce::SpinLock::ScopedLockType lock(rooms.lock);
-    for (size_t i = 0; i < std::size(unused); ++i) unused[i].swap(rooms.retired[i]);
+    unused.swap(rooms.retired);
 }
 
 //==============================================================================

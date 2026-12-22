@@ -1,6 +1,7 @@
 #pragma once
 
 #include <JuceHeader.h>
+#include <array>
 #include <atomic>
 #include <memory>
 #include <vector>
@@ -60,7 +61,7 @@ namespace convolver
 
         juce::SpinLock lock;
         Pointer current, next, pending;
-        Pointer retired[4];   // rooms the audio thread is done with, freed by the producer
+        std::array<Pointer, 4> retired;   // rooms the audio thread is done with, freed by the producer
     };
 
     /** sum += a * b over the complex bins of one partition. */
