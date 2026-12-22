@@ -68,7 +68,7 @@ On 200 simulated rooms it has not seen, against white noise with the requested d
 
 It learned how a room decays, which differs from the T60 that was asked for. It did not learn
 early reflections or tonal balance better than the noise has them, and noise that is given the
-true decay matches it. I treat that as the main result to improve on.
+true decay matches it.
 
 [training/](training/README.md) has the code and what I learned. The
 [model page](https://huggingface.co/williamfrench/infinite-room-35m) on Hugging Face has the
