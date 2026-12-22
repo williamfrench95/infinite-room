@@ -5,10 +5,6 @@
 *_key
 id_*
 
-# Local tooling
-.claude/
-.codex/
-
 # Model weights
 *.onnx
 *.pt

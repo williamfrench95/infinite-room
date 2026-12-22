@@ -139,8 +139,8 @@ When you update later, delete the old copies first (or just use
   `killall -9 AudioComponentRegistrar` and restart Logic. Check the bundle is in
   `~/Library/Audio/Plug-Ins/Components/`.
 - **"Infinite Room can't be opened because Apple cannot check it for malicious
-  software."** This happens with bundles downloaded from the CI page rather than
-  built on your Mac. Clear the download flag, for example:
+  software."** This happens with bundles copied from another Mac rather than
+  built on yours. Clear the download flag, for example:
 
   ```bash
   xattr -dr com.apple.quarantine ~/Applications/"Infinite Room.app"
