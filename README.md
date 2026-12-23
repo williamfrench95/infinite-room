@@ -14,7 +14,7 @@ flowchart LR
     K["Knobs, morph pad"] --> M["Room mapping<br/>16 physical features"]
     subgraph bg["Background threads"]
         M --> G["Generator (ONNX)<br/>2.5 s stereo response"]
-        G --> C["Conditioning<br/>notches, decay, diffuse tail"]
+        G --> C["Conditioning<br/>levels and decay, rebuilt from noise"]
         C --> R["Resample,<br/>partition spectra"]
         T["Tail worker<br/>4096-sample partitions"]
     end
@@ -36,10 +36,10 @@ flowchart LR
   is faded so that it does not click, and counted.
 - **One input history for every room.** A new room applies to everything already played, so
   the tail never restarts. During a fade the convolver does the work of two rooms.
-- **DSP around the model instead of retraining.** The generator leaves tones at multiples of
-  fs/16 and a tail that decays too slowly. Notches, a decay calibration and a synthetic
-  diffuse tail fix both. The cost is that the network supplies only the direct sound and early
-  reflections, the first 40–150 ms.
+- **DSP around the model instead of retraining.** The generator's waveform sounds metallic: it
+  repeats itself every 16 or 21.3 ms in most rooms, and carries tones at multiples of fs/16. So the plugin takes only levels from it. Noise supplies the waveform, and follows the
+  network's level in eight bands for the first 40–150 ms, then the requested decay. The cost is
+  that single reflections are blurred over about 4 ms.
 - **ONNX Runtime loaded by absolute path, not linked.** Windows 11 ships an older copy that a
   plugin inside a DAW would otherwise pick up, and that crashed Ableton Live.
 
@@ -64,7 +64,7 @@ On 200 simulated rooms it has not seen, against white noise with the requested d
 | | T60 error | Decay curve error | Early reflections, correlation | C50 error | Octave band error |
 |---|---|---|---|---|---|
 | Shaped noise | 23 % | 4.4 dB | 0.80 | 0.5 dB | 0.4 dB |
-| Network | 7 % | 1.8 dB | 0.75 | 1.0 dB | 1.4 dB |
+| Network | 7 % | 1.9 dB | 0.75 | 1.0 dB | 1.4 dB |
 
 It learned how a room decays, which differs from the T60 that was asked for. It did not learn
 early reflections or tonal balance better than the noise has them, and noise that is given the
@@ -79,8 +79,8 @@ inputs, outputs and a usage example.
 | | |
 |---|---|
 | Convolver against direct convolution in double precision | relative RMS error 2 × 10⁻⁷ |
-| 64-sample blocks at 44.1 kHz (1.45 ms), room moving every 100 ms for 30 s | median 0.06 ms, longest 0.45 ms, no clicks |
-| Decay of the generated room against the knob, twelve presets | within 6 % |
+| 64-sample blocks at 44.1 kHz (1.45 ms), room moving every 100 ms for 30 s, Shimmer at full | median 0.15 ms, longest 0.64 ms, no clicks |
+| Decay of the generated room against the knob, twelve presets | within 6 % without damping; with it, one preset is 18 % short |
 | Loudness of the reverb against the dry signal, twelve presets | within 1.5 dB |
 | Latency | 0 samples |
 
@@ -96,7 +96,7 @@ one Windows laptop with little else running. With other audio software and a bro
   some energy arrives before that.
 - Responses are 2.5 s long. A 4 s decay is about 37 dB down by then and fades out.
 - Below 0.5 s of decay the network works outside its training range.
-- While one room fades into a similar one, the level can rise by up to 3 dB.
+- While one room fades into a very different one, the level can dip by up to 3 dB.
 - There has been no listening test against real rooms.
 - The macOS build is compiled, tested and validated with `auval` in CI, but has not been used
   in a DAW on a Mac.

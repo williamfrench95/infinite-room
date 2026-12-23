@@ -60,7 +60,7 @@ public:
     {
         ir::Room room;
         float t60 {0.0f};                    // measured
-        float tailStartSeconds {0.0f};       // where the synthetic tail takes over
+        float tailStartSeconds {0.0f};       // where the requested decay takes over
         std::vector<float> decayCurveDb;     // over kIRSeconds, relative to its peak
     };
     Info getInfo() const;

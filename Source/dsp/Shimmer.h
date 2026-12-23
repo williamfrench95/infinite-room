@@ -1,6 +1,7 @@
 #pragma once
 
 #include <JuceHeader.h>
+#include "OctaveUp.h"
 #include <cmath>
 #include <vector>
 
@@ -72,52 +73,6 @@ public:
         }
         feedbackPos = (feedbackPos + wet.getNumSamples()) % feedbackLength;
     }
-
-    /** Doubles the pitch: two read heads run through a delay line at twice the write speed. Each
-        jumps back every 100 ms, where its window is zero and the other one's is full. */
-    class OctaveUp
-    {
-    public:
-        void prepare(double sampleRate)
-        {
-            grain = static_cast<int>(sampleRate * 0.1);
-            line.resize((size_t) grain + 2);
-            reset();
-        }
-
-        void reset()
-        {
-            std::fill(line.begin(), line.end(), 0.0f);
-            writePos = 0;
-            phase = 0.0f;
-        }
-
-        float process(float x)
-        {
-            line[(size_t) writePos] = x;
-            const float y = head(phase) + head(phase < 0.5f ? phase + 0.5f : phase - 0.5f);
-            writePos = (writePos + 1) % (int) line.size();
-            phase += 1.0f / (float) grain;
-            if (phase >= 1.0f) phase -= 1.0f;
-            return y;
-        }
-
-    private:
-        /** The delay shrinks by one sample per sample, on top of the write head's own movement. */
-        float head(float p) const
-        {
-            const int   size     = (int) line.size();
-            const float position = (float) writePos - (1.0f - p) * (float) grain + (float) size;
-            const int   i        = (int) position;
-            const float t        = position - (float) i;
-            const float window   = 0.5f - 0.5f * std::cos(juce::MathConstants<float>::twoPi * p);
-            return window * (line[(size_t) (i % size)] * (1.0f - t) + line[(size_t) ((i + 1) % size)] * t);
-        }
-
-        std::vector<float> line;
-        int   grain {4800}, writePos {0};
-        float phase {0.0f};
-    };
 
 private:
     static constexpr float kLoopGain  = 0.6f;    // the room has unit energy, so the loop dies away

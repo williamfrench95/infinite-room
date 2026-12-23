@@ -123,7 +123,7 @@ set(INFINITE_ROOM_SOURCES
     Source/model/ModelFile.cpp
     Source/model/OrtRuntime.cpp
     Source/model/RoomGenerator.cpp
-    Source/model/SyntheticTail.cpp
+    Source/model/Resynthesis.cpp
     Source/ui/InfiniteRoomLookAndFeel.cpp
     Source/ui/Knob.cpp
     Source/ui/FilePlayerBar.cpp
@@ -300,7 +300,7 @@ if(INFINITE_ROOM_BUILD_TESTS)
         Source/model/IRAnalysis.cpp
         Source/model/IRConditioner.cpp
         Source/model/IRResampler.cpp
-        Source/model/SyntheticTail.cpp)
+        Source/model/Resynthesis.cpp)
     target_include_directories(InfiniteRoomTests PRIVATE Source ThirdParty/r8brain)
     target_compile_definitions(InfiniteRoomTests PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 NOMINMAX=1)
     infinite_room_apply_compile_options(InfiniteRoomTests)

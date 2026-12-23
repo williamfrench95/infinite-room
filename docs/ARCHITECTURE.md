@@ -36,9 +36,12 @@ out over 100 ms. Every continuous control is smoothed. Pre-delay changes crossfa
 heads instead of moving one. Blocks are cut into pieces of 512 samples at most, so shimmer's
 20 ms feedback loop is the same at every host block size.
 
-**Shimmer** reads a delay line at twice the speed it is written, with two overlapping heads,
-and returns the octave to the convolver's input at 0.6. The room has unit energy, so the loop
-dies away.
+**Shimmer** returns an octave to the convolver's input at 0.6. The room has unit energy, so the
+loop dies away. `OctaveUp` splits the signal into 128 complex bands and doubles the phase in
+each. The usual method, a delay line read at twice the speed with two overlapping heads, was
+the first version. Its heads jump by a fixed 100 ms, so it could only produce the octave of
+notes with a whole number of cycles in that time. Other notes came out as two wrong pitches
+that beat, and each pass round the loop added more.
 
 **Movement** averages two taps whose delays move in opposite directions by up to 2.5 ms. It
 is a gentle moving comb filter without a dry copy, more subtle than a chorus.
@@ -61,9 +64,10 @@ one partition, 93 ms, to deliver. If it does not, the tail drops out for that ch
 edges smoothed, and `getTailUnderruns()` counts it. Offline renders compute the tail inline.
 
 The input spectra are kept once and shared by all rooms. Changing rooms means computing two
-outputs from one history and crossfading them with equal power over 150 ms. The next room is
-taken when the fade is done, so a fast drag on the morph pad is a chain of fades. Similar rooms
-are correlated, so an equal-power fade can raise the level by up to 3 dB in the middle.
+outputs from one history and crossfading them with equal gain over 150 ms. The next room is
+taken when the fade is done, so a fast drag on the morph pad is a chain of fades. Rooms are built
+from the same noise, so neighbours are alike and equal gain keeps the level steady. Between
+very different rooms, or into a reversed one, it can dip by up to 3 dB in the middle.
 
 `juce::dsp::Convolution` was the first choice. Its non-uniform engine computes a whole tail
 partition inside one callback, about 0.9 ms, and runs two or three engines during a change.
@@ -90,14 +94,19 @@ If only damping, reverse or the sample rate changed, the network's last output i
 | Notches at multiples of fs/16 | The generator's strided transposed convolutions leave tones there that outlast the room |
 | Damping filter | The network cannot absorb highs and lows differently, see [training](../training/README.md) |
 | Decay enforcement | The raw tail falls too slowly, and more so with the mic near the source |
-| Synthetic tail | After the notches a finer comb of tones remained, 16 to 25 dB above its surroundings, heard as grain |
+| Resynthesis from noise | The network repeats itself every 768 or 1024 samples, heard as metal, and after the notches a finer comb of tones remained, heard as grain |
 | 200 ms fade at the end | The response stops at 2.5 s whatever the decay |
 | Unit energy per channel | With equal peaks, rooms differed by 6 dB in loudness |
 
-The synthetic tail takes over after 40–150 ms, depending on the room's volume. It is noise in
-eight bands. Each band starts at the network's level and decays at its own rate, and the
-channels are more alike in the lows than in the highs. The noise is always the same, so
+`Resynthesis` keeps the network's levels and replaces its waveform with noise in eight bands. For
+the first 40–150 ms, depending on the room's volume, the noise follows the network's level in
+each band and channel, averaged over about 4 ms. After that each band decays at its own rate.
+The channels are more alike in the lows than in the highs. The noise is always the same, so
 successive rooms stay coherent and fades between them do not flutter.
+
+The repetition shows as a peak in the autocorrelation of the first part of the response, after
+flattening its spectrum. The peak was 0.13 to 0.26 at the same two lags in eight of ten presets.
+Now none has a peak there, and the largest anywhere is 0.12; plain noise gives 0.06 to 0.10.
 
 For decays under 1.5 s the enforced decay is a little longer than the knob, because T20 reads
 short on responses that have most of their energy at the start.

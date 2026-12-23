@@ -165,8 +165,8 @@ void RoomConvolver::processSample(float* const* io, int numChannels, int n)
     float gain = 1.0f, nextGain = 0.0f;
     if (fading)
     {
-        gain     = std::cos(fade * juce::MathConstants<float>::halfPi);
-        nextGain = std::sin(fade * juce::MathConstants<float>::halfPi);
+        nextGain = 0.5f - 0.5f * std::cos(fade * juce::MathConstants<float>::pi);
+        gain     = 1.0f - nextGain;
     }
 
     for (int ch = 0; ch < kChannels; ++ch)

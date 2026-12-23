@@ -11,7 +11,7 @@
  *     one absorption value for all bands. So the control is a filter: highs die up to twice as fast.
  *  3. Decay. The network's late tail is a floor that falls too slowly. Where the envelope sits
  *     above the requested decay it is pulled down to it.
- *  4. The diffuse tail is replaced by shaped noise (see SyntheticTail.h).
+ *  4. The waveform is replaced by noise with the same levels over time (see Resynthesis.h).
  *  5. A short fade at the end, where the response stops at 2.5 s.
  *  6. Unit energy per channel, so every room has the same loudness for noise-like input.
  *
@@ -23,7 +23,7 @@ namespace ir
     {
         float damping    {0.0f};     // 0 to 1
         float t60        {2.0f};     // seconds
-        float roomVolume {300.0f};   // cubic metres; sets where the synthetic tail takes over
+        float roomVolume {300.0f};   // cubic metres; sets where the requested decay takes over
     };
 
     struct ConditionedInfo

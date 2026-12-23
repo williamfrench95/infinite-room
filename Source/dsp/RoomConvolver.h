@@ -11,7 +11,7 @@
  * The cost of every audio block is small and even. The start of the response is computed on the
  * audio thread in short partitions, the long tail on a worker (see ConvolverRoom.h). The input
  * history is shared by all rooms, so a new room applies at once to everything already played, and
- * changing rooms is a 150 ms equal-power fade between two outputs of the same input.
+ * changing rooms is a 150 ms equal-gain fade between two outputs of the same input.
  *
  * juce::dsp::Convolution was the first choice. It computes a whole tail partition inside one
  * callback, and two or three engines at once while a room changes; at 64-sample blocks that

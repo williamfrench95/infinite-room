@@ -7,8 +7,8 @@ model's 48 kHz:
      given an extra exponential decay (highs die up to 2x faster)
   3. decay enforcement: pull the smoothed late envelope down to the requested
      exponential wherever it sits above it (early part untouched)
-  4. hybrid tail: keep the model's direct sound and early reflections, replace
-     the diffuse tail with decorrelated shaped noise from a FIXED seed
+  4. resynthesis: noise from a FIXED seed with the network's level in each band
+     over time, then the requested decay
   5. a 200 ms fade at the end
   6. energy normalisation: unit mean per-channel energy
 
@@ -124,16 +124,11 @@ def enforcement_looseness(t60_target):
 
 
 # ---------------------------------------------------------------------------
-# Hybrid tail (mirror of Source/model/SyntheticTail.cpp).
+# Resynthesis (mirror of Source/model/Resynthesis.cpp, which explains it).
 #
-# Keep the model's direct sound and early reflections; synthesise the diffuse
-# tail as decorrelated shaped noise from a FIXED seed.  The tail starts at a
-# room-size-dependent mixing time; per octave band its level matches the model
-# at that time, its decay is the target T60 scaled by a physical per-band
-# profile (longer lows, shorter highs; damping shortens the highs further), and
-# L/R share a frequency-dependent coherence.  A 40 ms raised-cosine crossfade
-# joins model and tail.  One correction pass then scales the band decays so the
-# broadband Schroeder T20 lands on the target.
+# The network sets the levels and fixed noise supplies the waveform. Until the
+# mixing time the noise follows the network's level in each band and channel;
+# a 40 ms crossfade leads into bands that decay at the requested T60.
 # ---------------------------------------------------------------------------
 _BANDS = 8
 _CROSSOVERS = [125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0]
@@ -141,6 +136,7 @@ _RATIO0 = [1.25, 1.15, 1.05, 1.00, 0.95, 0.85, 0.70, 0.50]   # T60_band / T60 at
 _HFDROP = [0.00, 0.00, 0.10, 0.20, 0.35, 0.50, 0.65, 0.80]   # extra shortening at full damping
 _COHERENCE = [0.60, 0.45, 0.30, 0.20, 0.12, 0.08, 0.05, 0.05]  # L/R coherence per band
 _FADE_SECONDS = 0.040
+_LEVEL_SECONDS = 0.004
 _DEFAULT_SEED = 0x1B2D3C4E
 
 _NOISE_CACHE = {}
@@ -252,8 +248,19 @@ def _noise_bank(sr, n, seed):
     return bank
 
 
-def synthesise_tail(x, sr, t60_target, damping, room_volume, seed=_DEFAULT_SEED):
-    """Replace the diffuse tail with shaped noise (mirror of ir::tail::synthesise).
+def _noise_with_levels_of(bands, noise, reference, sr, end):
+    """Noise with the level of `bands` at each moment, up to `end` samples."""
+    half = int(_LEVEL_SECONDS * sr) // 2
+    box = np.ones(2 * half + 1) / (2 * half + 1)
+    out = np.zeros(len(bands[0]))
+    for band, n, r in zip(bands, noise, reference):
+        power = np.convolve(np.convolve(band[:end + 4 * half + 2] ** 2, box, 'same'), box, 'same')[:end]
+        out[:end] += np.sqrt(np.maximum(power, 0) / _mean_square(r, 0, len(r))) * n[:end]
+    return out
+
+
+def resynthesise(x, sr, t60_target, damping, room_volume, seed=_DEFAULT_SEED):
+    """Rebuild the response from shaped noise (mirror of ir::resynthesise).
 
     Returns (x_new [ch,n], tx) where tx is the crossover time in seconds
     (0.0 if the buffer was unsuitable, and x is returned unchanged).
@@ -268,10 +275,8 @@ def synthesise_tail(x, sr, t60_target, damping, room_volume, seed=_DEFAULT_SEED)
 
     bank = _noise_bank(sr, n, seed)
 
-    mL = x[0].copy()
-    mR = x[1].copy()
-    bL = _lr4_split(mL, sr)
-    bR = _lr4_split(mR, sr)
+    bL = _lr4_split(x[0], sr)
+    bR = _lr4_split(x[1], sr)
 
     # Per-band decay and gain (gain matches the model's level around the crossover).
     ixA = int((tx - 0.010) * sr)
@@ -287,6 +292,12 @@ def synthesise_tail(x, sr, t60_target, damping, room_volume, seed=_DEFAULT_SEED)
     i0 = max(0, int((tx - 0.5 * _FADE_SECONDS) * sr))
     t_off = i0 / sr - tx                                # <= 0
     k_idx = np.arange(n - i0, dtype=np.float64)         # 0 .. n-i0-1 (sample offset from i0)
+
+    end = min(n, int((tx + 0.5 * _FADE_SECONDS) * sr) + 1)
+    right = [c * left + np.sqrt(1 - c * c) * other
+             for c, left, other in zip(_COHERENCE, bank['left'], bank['independent'])]
+    mL = _noise_with_levels_of(bL, bank['left'], bank['left'], sr, end)
+    mR = _noise_with_levels_of(bR, right, bank['left'], sr, end)
 
     def render(t_scale):
         tL = np.zeros(n)
@@ -329,7 +340,7 @@ def synthesise_tail(x, sr, t60_target, damping, room_volume, seed=_DEFAULT_SEED)
 
 
 def condition_ir(x, sr, damping, t60_target, notch=True, enforce=True,
-                 hybrid_tail=True, room_volume=300.0, seed=_DEFAULT_SEED,
+                 resynthesis=True, room_volume=300.0, seed=_DEFAULT_SEED,
                  target_energy=1.0):
     """Run the full conditioning chain; return (conditioned IR, info dict)."""
     x = np.atleast_2d(np.asarray(x, dtype=np.float64)).copy()
@@ -341,8 +352,8 @@ def condition_ir(x, sr, damping, t60_target, notch=True, enforce=True,
     if enforce:
         x = enforce_decay(x, sr, t60_target * enforcement_looseness(t60_target))
     tail_start = 0.0
-    if hybrid_tail:
-        x, tail_start = synthesise_tail(x, sr, t60_target, damping, room_volume, seed)
+    if resynthesis:
+        x, tail_start = resynthesise(x, sr, t60_target, damping, room_volume, seed)
     x = _fade_out_end(x, sr)
     x, g = _normalise_energy(x, target_energy)
     info = {

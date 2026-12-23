@@ -194,6 +194,7 @@ namespace
         const double blockMs     = 1000.0 * blockSize / kSampleRate;
 
         find(plugin, "Wet/Dry").setValueNotifyingHost(1.0f);
+        find(plugin, "Shimmer").setValueNotifyingHost(1.0f);   // the most expensive effect
         if (! playUntilNeural(plugin, options.timeoutSeconds, 0.0)) return fallbackOnly;
 
         juce::AudioProcessorParameter* const moving[] = { &find(plugin, "Room Size"), &find(plugin, "Decay Time"),

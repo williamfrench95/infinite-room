@@ -1,4 +1,4 @@
-#include "SyntheticTail.h"
+#include "Resynthesis.h"
 #include "Biquad.h"
 #include "IRAnalysis.h"
 #include <array>
@@ -12,7 +12,8 @@ namespace
     constexpr float kDecayRatio[kBands]     = { 1.25f, 1.15f, 1.05f, 1.00f, 0.95f, 0.85f, 0.70f, 0.50f };   // band T60 / T60
     constexpr float kDampingDrop[kBands]    = { 0.00f, 0.00f, 0.10f, 0.20f, 0.35f, 0.50f, 0.65f, 0.80f };   // shortening at full damping
     constexpr float kCoherence[kBands]      = { 0.60f, 0.45f, 0.30f, 0.20f, 0.12f, 0.08f, 0.05f, 0.05f };   // left/right
-    constexpr float kFadeSeconds = 0.040f;
+    constexpr float kFadeSeconds  = 0.040f;
+    constexpr float kLevelSeconds = 0.004f;   // the level of the early part is averaged over this, twice
 
     using Signal = std::vector<float>;
     using Bands  = std::array<Signal, kBands>;
@@ -48,13 +49,54 @@ namespace
         return sum / (to - from);
     }
 
+    /** Average over `width` samples around each sample. */
+    Signal movingAverage(const Signal& s, int width)
+    {
+        const int n = static_cast<int>(s.size()), half = width / 2;
+        Signal out(s.size());
+        double sum = 0.0;
+        for (int i = 0; i < std::min(half, n); ++i) sum += s[(size_t) i];
+        for (int i = 0; i < n; ++i)
+        {
+            if (i + half < n)      sum += s[(size_t) (i + half)];
+            if (i - half - 1 >= 0) sum -= s[(size_t) (i - half - 1)];
+            out[(size_t) i] = static_cast<float>(std::max(0.0, sum) / (2 * half + 1));
+        }
+        return out;
+    }
+
     /** Two independent noise signals, split into bands. */
     struct Noise
     {
         double sampleRate {0.0};
         int    length {0};
         Bands  left, other;
+
+        /** One sample of a band. Left and right are partly the same signal. */
+        float at(int channel, size_t band, size_t i) const
+        {
+            const float shared = kCoherence[band];
+            return channel == 0 ? left[band][i] : shared * left[band][i] + std::sqrt(1.0f - shared * shared) * other[band][i];
+        }
     };
+
+    /** Noise with the level that the response has in each band at each moment, up to `end` samples. */
+    Signal noiseWithLevelsOf(const Bands& response, const Noise& noise, int channel, int end)
+    {
+        Signal out(response[0].size(), 0.0f);
+        const int width = static_cast<int>(kLevelSeconds * noise.sampleRate);
+        const size_t used = std::min(out.size(), static_cast<size_t>(end + 2 * width));
+        for (size_t b = 0; b < kBands; ++b)
+        {
+            Signal power(response[b].begin(), response[b].begin() + (std::ptrdiff_t) used);
+            for (auto& v : power) v *= v;
+            power = movingAverage(movingAverage(power, width), width);
+            const float noiseLevel = static_cast<float>(std::sqrt(meanSquare(noise.left[b], 0, noise.length)));
+            for (size_t i = 0; i < std::min(out.size(), (size_t) end); ++i)
+                out[i] += std::sqrt(power[i]) / noiseLevel * noise.at(channel, b, i);
+        }
+        return out;
+    }
 
     /** The fixed noise all rooms and all plugin instances share. Built on first use. Call with noiseMutex held. */
     std::mutex noiseMutex;
@@ -101,24 +143,21 @@ namespace
             right.assign((size_t) noise.length, 0.0f);
             for (size_t b = 0; b < kBands; ++b)
             {
-                const float  shared = kCoherence[b], independent = std::sqrt(1.0f - shared * shared);
                 const double rate   = 6.907755 / (shape[b].t60 * t60Scale);   // ln(1000) / T60
                 const double step   = std::exp(-rate / sampleRate);
                 double envelope     = std::exp(-rate * offset);
                 for (size_t i = (size_t) from; i < left.size(); ++i)
                 {
-                    const float l = noise.left[b][i];
-                    const float r = shared * l + independent * noise.other[b][i];
                     const float e = shape[b].gain * static_cast<float>(envelope);
-                    left[i]  += e * l;
-                    right[i] += e * r;
+                    left[i]  += e * noise.at(0, b, i);
+                    right[i] += e * noise.at(1, b, i);
                     envelope *= step;
                 }
             }
         }
 
-        /** Raised-cosine crossfade from the original response to the rendered tail. */
-        void blend(const Signal& originalLeft, const Signal& originalRight, juce::AudioBuffer<float>& out) const
+        /** Raised-cosine crossfade from the early part to the rendered tail. */
+        void blend(const Signal& earlyLeft, const Signal& earlyRight, juce::AudioBuffer<float>& out) const
         {
             float* l = out.getWritePointer(0);
             float* r = out.getWritePointer(1);
@@ -126,8 +165,8 @@ namespace
             {
                 const float x = std::clamp((static_cast<float>(i / sampleRate) - start) / kFadeSeconds + 0.5f, 0.0f, 1.0f);
                 const float f = 0.5f - 0.5f * std::cos(juce::MathConstants<float>::pi * x);
-                l[i] = originalLeft[i]  * (1.0f - f) + left[i]  * f;
-                r[i] = originalRight[i] * (1.0f - f) + right[i] * f;
+                l[i] = earlyLeft[i]  * (1.0f - f) + left[i]  * f;
+                r[i] = earlyRight[i] * (1.0f - f) + right[i] * f;
             }
         }
     };
@@ -138,7 +177,7 @@ namespace
     }
 }
 
-float ir::synthesiseTail(juce::AudioBuffer<float>& ir, double sampleRate, float t60, float damping, float roomVolume)
+float ir::resynthesise(juce::AudioBuffer<float>& ir, double sampleRate, float t60, float damping, float roomVolume)
 {
     const int n = ir.getNumSamples();
     if (ir.getNumChannels() < 2 || n < static_cast<int>(0.5 * sampleRate) || t60 <= 0.05f) return 0.0f;
@@ -159,8 +198,12 @@ float ir::synthesiseTail(juce::AudioBuffer<float>& ir, double sampleRate, float 
         tail.shape[b].gain = noiseLevel > 1.0e-9 ? static_cast<float>(level / noiseLevel) : 0.0f;
     }
 
+    const int end = std::min(n, static_cast<int>((tail.start + 0.5 * kFadeSeconds) * sampleRate) + 1);
+    const Signal earlyLeft  = noiseWithLevelsOf(leftBands,  tail.noise, 0, end);
+    const Signal earlyRight = noiseWithLevelsOf(rightBands, tail.noise, 1, end);
+
     tail.render(1.0f);
-    tail.blend(left, right, ir);
+    tail.blend(earlyLeft, earlyRight, ir);
 
     const float measured = estimateT60(ir, sampleRate);
     if (measured > 0.05f)
@@ -169,7 +212,7 @@ float ir::synthesiseTail(juce::AudioBuffer<float>& ir, double sampleRate, float 
         if (std::abs(correction - 1.0f) > 0.05f)
         {
             tail.render(correction);
-            tail.blend(left, right, ir);
+            tail.blend(earlyLeft, earlyRight, ir);
         }
     }
     return tail.start;

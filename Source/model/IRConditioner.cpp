@@ -1,7 +1,7 @@
 #include "IRConditioner.h"
 #include "Biquad.h"
 #include "IRAnalysis.h"
-#include "SyntheticTail.h"
+#include "Resynthesis.h"
 #include <vector>
 
 namespace
@@ -157,7 +157,7 @@ ir::ConditionedInfo ir::condition(juce::AudioBuffer<float>& ir, double sampleRat
     enforceDecay(ir, sampleRate, s.t60 * decayMargin(s.t60));
 
     ConditionedInfo info;
-    info.tailStartSeconds = synthesiseTail(ir, sampleRate, s.t60, s.damping, s.roomVolume);
+    info.tailStartSeconds = resynthesise(ir, sampleRate, s.t60, s.damping, s.roomVolume);
     fadeOutEnd(ir, sampleRate);
     normaliseEnergy(ir);
     info.onsetSample = detectOnset(ir);

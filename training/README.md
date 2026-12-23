@@ -67,9 +67,9 @@ simulation (medians, about six minutes on a laptop):
 | | T60 error | Decay curve error | Early reflections, correlation | C50 error | Octave band error |
 |---|---|---|---|---|---|
 | Noise | 23 % | 4.4 dB | 0.80 | 0.5 dB | 0.4 dB |
-| Network | 7 % | 1.8 dB | 0.75 | 1.0 dB | 1.4 dB |
-| Noise, true decay | 0 % | 1.2 dB | 0.80 | 1.7 dB | 0.4 dB |
-| Plugin, true decay | 2 % | 1.4 dB | 0.74 | 1.3 dB | 1.5 dB |
+| Network | 7 % | 1.9 dB | 0.75 | 1.0 dB | 1.4 dB |
+| Noise, true decay | 0 % | 1.3 dB | 0.80 | 1.7 dB | 0.4 dB |
+| Plugin, true decay | 2 % | 1.2 dB | 0.75 | 1.7 dB | 1.6 dB |
 
 The baseline is white noise with an exponential decay, starting when the direct sound arrives.
 A simulated room does not decay exactly as asked. The first two rows know only what was asked;
@@ -87,8 +87,9 @@ decay on its knob. "Early reflections" compares the level in each of the first 8
 - **Regression first.** A separate GAN experiment, a 16.9 M-parameter generator with FiLM
   conditioning, collapsed to a 10 kHz sine wave at epoch 13. The shipped model started its
   adversarial stage from a converged regression model and did not collapse.
-- **Transposed convolutions leave tones.** The outputs carry tones at multiples of fs/16.
-  The plugin notches them out.
+- **Transposed convolutions leave a signature.** The outputs carry tones at multiples of fs/16
+  and repeat themselves every 768 or 1024 samples, which sounds metallic. The plugin keeps the
+  levels and replaces the waveform.
 - **The dataset set the ceiling.** All six absorption bands shared one value. The model never
   saw a room that absorbs highs and lows differently, so it cannot make one, and no amount of
   training on that data could fix it.

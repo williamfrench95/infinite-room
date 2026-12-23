@@ -13,7 +13,7 @@ public:
     {
         beginTest("Shimmer raises the pitch by an octave");
         for (double sampleRate : { 44100.0, 48000.0, 96000.0 })
-            for (double frequency : { 220.0, 440.0, 1000.0 })
+            for (double frequency : { 98.0, 146.83, 220.0, 246.94, 369.99, 1000.0, 2093.0 })
                 shiftsByAnOctave(sampleRate, frequency);
 
         beginTest("Shimmer does not depend on the block size");
@@ -60,17 +60,19 @@ private:
         return 2.0 * std::hypot(re, im) / sum;
     }
 
-    /** The read heads are half a grain apart, so a tone whose grain holds a whole number of cycles
-        comes out as a pure octave. All frequencies here do. */
     void shiftsByAnOctave(double sampleRate, double frequency)
     {
         auto audio = sine(sampleRate, frequency, (int) sampleRate);
-        Shimmer::OctaveUp octave;
+        OctaveUp octave;
         octave.prepare(sampleRate);
         for (int i = 0; i < audio.getNumSamples(); ++i) audio.setSample(0, i, octave.process(audio.getSample(0, i)));
-        const int settled = (int) (0.2 * sampleRate);
-        expectWithinAbsoluteError(amplitudeAt(audio, sampleRate, 2.0 * frequency, settled), 0.5, 0.02);
-        expectLessThan(amplitudeAt(audio, sampleRate, frequency, settled), 0.005);
+        const int settled = (int) (0.3 * sampleRate), length = audio.getNumSamples() - settled;
+        const double wanted = amplitudeAt(audio, sampleRate, 2.0 * frequency, settled);
+        expectWithinAbsoluteError(wanted, 0.45, 0.06);
+
+        // Everything that is not the octave, as an amplitude
+        const double rms = audio.getRMSLevel(0, settled, length);
+        expectLessThan(std::sqrt(std::max(0.0, 2.0 * rms * rms - wanted * wanted)), 0.05 * wanted);
     }
 
     Buffer shimmer(int blockSize)

@@ -22,7 +22,7 @@ public:
         beginTest("Matches direct convolution, tail on the worker thread");
         matchesDirectConvolution(false);
 
-        beginTest("A room change is an equal-power crossfade");
+        beginTest("A room change is an equal-gain crossfade");
         crossfadesBetweenRooms();
 
         beginTest("Rooms without a tail");
@@ -136,8 +136,9 @@ private:
         Exact y(exactA.size());
         for (int n = 0; n < (int) y.size(); ++n)
         {
-            const double angle = juce::jlimit(0.0, 1.0, (n - start) / (double) length) * juce::MathConstants<double>::halfPi;
-            y[(size_t) n] = std::cos(angle) * exactA[(size_t) n] + std::sin(angle) * exactB[(size_t) n];
+            const double angle = juce::jlimit(0.0, 1.0, (n - start) / (double) length) * juce::MathConstants<double>::pi;
+            const double gainB = 0.5 - 0.5 * std::cos(angle);
+            y[(size_t) n] = (1.0 - gainB) * exactA[(size_t) n] + gainB * exactB[(size_t) n];
         }
         return y;
     }

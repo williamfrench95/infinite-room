@@ -22,6 +22,9 @@ public:
         for (float t60 : { 0.5f, 1.0f, 2.0f, 4.0f })
             conditionsToTarget(t60);
 
+        beginTest("Conditioning removes patterns that repeat");
+        removesRepetition();
+
         beginTest("Resampling keeps length and pitch");
         resamples();
     }
@@ -73,6 +76,31 @@ private:
         expectWithinAbsoluteError(info.t60, t60, std::max(0.1f, 0.1f * t60));
         expectWithinAbsoluteError(ir::meanChannelEnergy(response), 1.0, 1.0e-3);
         expectGreaterThan(info.tailStartSeconds, 0.0f);
+    }
+
+    /** The network's output repeats itself every 1024 samples. Here it does so exactly. */
+    void removesRepetition()
+    {
+        constexpr int period = 1024;
+        auto response = decayingNoise(2.0f);
+        for (int ch = 0; ch < 2; ++ch)
+            for (int i = period; i < response.getNumSamples(); ++i)
+                response.setSample(ch, i, 0.95f * response.getSample(ch, i - period));
+
+        const auto similarity = [&](const Buffer& b)   // of the first 100 ms with itself, one period later
+        {
+            const float* x = b.getReadPointer(0);
+            double product = 0.0, energy = 0.0;
+            for (int i = 0; i < 4800 - period; ++i)
+            {
+                product += (double) x[i] * x[i + period];
+                energy  += 0.5 * ((double) x[i] * x[i] + (double) x[i + period] * x[i + period]);
+            }
+            return std::abs(product / energy);
+        };
+        expectGreaterThan(similarity(response), 0.9);
+        ir::condition(response, kRate, { 0.0f, 2.0f, 2000.0f });
+        expectLessThan(similarity(response), 0.1);
     }
 
     void resamples()
