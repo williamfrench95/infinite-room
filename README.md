@@ -85,7 +85,8 @@ inputs, outputs and a usage example.
 | Latency | 0 samples |
 
 Everything here can be reproduced with the commands under [Test](#test). The timing is from
-one Windows laptop.
+one Windows laptop with little else running. With other audio software and a browser busy, up to
+0.15 % of the blocks were late.
 
 ## Known limits
 
