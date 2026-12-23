@@ -119,7 +119,7 @@ bool RoomStage::projectToScreen(float wx, float wy, float wz, juce::Point<float>
     return true;
 }
 
-RoomStage::Marker RoomStage::hitTest(juce::Point<float> p) const
+RoomStage::Marker RoomStage::markerAt(juce::Point<float> p) const
 {
     const Snapshot snap = readSnapshot();
     if (! snap.valid) return Marker::None;
@@ -177,7 +177,7 @@ void RoomStage::writeMarker(Marker m, juce::Point<float> p)
 //==============================================================================
 void RoomStage::mouseMove(const juce::MouseEvent& e)
 {
-    const auto h = hitTest(e.position);
+    const auto h = markerAt(e.position);
     if (h != hover)
     {
         hover = h;
@@ -189,7 +189,7 @@ void RoomStage::mouseMove(const juce::MouseEvent& e)
 
 void RoomStage::mouseDown(const juce::MouseEvent& e)
 {
-    dragMk = hitTest(e.position);
+    dragMk = markerAt(e.position);
     if (dragMk == Marker::None) return;
     dragging.store(true);
     auto* px = (dragMk == Marker::Source) ? srcXParam : micXParam;

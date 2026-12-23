@@ -117,7 +117,7 @@ void RoomGLRenderer::drawWalls(const RoomMotion::Frame& f)
     if (gl.face.shader == nullptr) return;
 
     const float W = f.w, H = f.h, L = f.l;
-    struct Wall { V3 o, eu, ev, n; float d; };
+    struct Wall { V3 o, eu, ev, n; float d {}; };
     Wall walls[6] = {
         { {0,0,0}, {W,0,0}, {0,H,0}, {0,0,-1} },   // front  (z=0)
         { {0,0,L}, {W,0,0}, {0,H,0}, {0,0, 1} },   // back   (z=L)

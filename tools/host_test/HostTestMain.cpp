@@ -57,7 +57,7 @@ namespace
     std::unique_ptr<juce::AudioPluginInstance> load(const Options& options)
     {
         juce::AudioPluginFormatManager formats;
-        formats.addFormat(new juce::VST3PluginFormat());
+        formats.addFormat(std::make_unique<juce::VST3PluginFormat>());
         juce::OwnedArray<juce::PluginDescription> found;
         juce::KnownPluginList list;
         for (auto* format : formats.getFormats()) list.scanAndAddFile(options.plugin, true, found, *format);
@@ -179,9 +179,10 @@ namespace
     void writeWav(const juce::File& file, const juce::AudioBuffer<float>& audio)
     {
         file.deleteFile();
-        juce::WavAudioFormat format;
-        const std::unique_ptr<juce::AudioFormatWriter> writer(
-            format.createWriterFor(new juce::FileOutputStream(file), kSampleRate, 2, 32, {}, 0));
+        std::unique_ptr<juce::OutputStream> stream = std::make_unique<juce::FileOutputStream>(file);
+        const auto writer = juce::WavAudioFormat().createWriterFor(stream, juce::AudioFormatWriterOptions()
+            .withSampleRate(kSampleRate).withNumChannels(2).withBitsPerSample(32)
+            .withSampleFormat(juce::AudioFormatWriterOptions::SampleFormat::floatingPoint));
         if (writer != nullptr) writer->writeFromAudioSampleBuffer(audio, 0, audio.getNumSamples());
     }
 

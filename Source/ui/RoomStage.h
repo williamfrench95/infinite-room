@@ -65,7 +65,7 @@ private:
     void paintCaption(juce::Graphics&);
     juce::String dimensionsCaption() const;
 
-    Marker hitTest(juce::Point<float>) const;
+    Marker markerAt(juce::Point<float>) const;
     void   writeMarker(Marker, juce::Point<float>);
     bool   projectToScreen(float wx, float wy, float wz, juce::Point<float>& out) const;
 
